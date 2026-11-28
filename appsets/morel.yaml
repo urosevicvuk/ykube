@@ -3,6 +3,10 @@ kind: ApplicationSet
 metadata:
   name: morel
   namespace: argocd
+  annotations:
+    # After root/morel-infra-repo.yaml (wave 1): the git generator needs the
+    # private repo's credentials before it can list anything.
+    argocd.argoproj.io/sync-wave: "2"
 spec:
   generators:
     - git:
