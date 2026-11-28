@@ -4,7 +4,7 @@ metadata:
   name: vault
   namespace: vault
   annotations:
-    external-dns.alpha.kubernetes.io/cloudflare-proxied: "false"
+    external-dns.kubernetes.io/cloudflare-proxied: "false"
 spec:
   parentRefs:
     - name: gateway-internal

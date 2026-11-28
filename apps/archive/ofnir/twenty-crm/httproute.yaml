@@ -4,7 +4,7 @@ metadata:
   name: twenty-crm
   namespace: ofnir-twenty-crm
   annotations:
-    external-dns.alpha.kubernetes.io/cloudflare-proxied: "false"
+    external-dns.kubernetes.io/cloudflare-proxied: "false"
 spec:
   parentRefs:
     - name: gateway-internal
