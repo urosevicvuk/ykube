@@ -85,6 +85,11 @@ persistence:
       accessMode: ReadWriteOnce
       size: 5Gi
 
+# The jobservice and registry volumes are RWO: a rolling update's new pod can
+# never attach them while the old pod holds them, so the rollout hangs.
+updateStrategy:
+  type: Recreate
+
 # In-chart Postgres off — using CNPG cluster instead.
 database:
   type: external
