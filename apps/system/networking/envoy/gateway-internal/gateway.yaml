@@ -17,7 +17,7 @@ metadata:
   name: gateway-internal
   namespace: envoy-gateway-system
   # IMPORTANT: every HTTPRoute attached to this Gateway MUST set the
-  # annotation `external-dns.alpha.kubernetes.io/cloudflare-proxied: "false"`
+  # annotation `external-dns.kubernetes.io/cloudflare-proxied: "false"`
   # on its own metadata. external-dns v0.21.x reads provider-specific
   # annotations (cloudflare-proxied) from the HTTPRoute only — Gateway-level
   # values are ignored for these (see kubernetes-sigs/external-dns#5901).

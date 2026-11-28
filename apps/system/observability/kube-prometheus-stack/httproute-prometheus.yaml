@@ -4,7 +4,7 @@ metadata:
   name: prometheus
   namespace: kube-prometheus-stack
   annotations:
-    external-dns.alpha.kubernetes.io/cloudflare-proxied: "false"
+    external-dns.kubernetes.io/cloudflare-proxied: "false"
 spec:
   parentRefs:
     - name: gateway-internal
