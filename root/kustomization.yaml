@@ -22,7 +22,6 @@ resources:
   - ../appsets/eko-servis.yaml
   - ../appsets/ofnir.yaml
   - ../appsets/raf.yaml
-  - ../appsets/raf-external.yaml
 
 helmCharts:
   - name: argo-cd

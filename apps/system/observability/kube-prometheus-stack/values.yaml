@@ -45,8 +45,7 @@ alertmanager:
     replicas: 1
     # Discover AlertmanagerConfig CRs from every namespace (empty
     # selectors = match-all). Tenant namespaces author their own
-    # routing this way — e.g. raf-banka ships a Discord receiver in
-    # Banka-3-Infrastructure/monitoring/alertmanagerconfig.yaml.
+    # routing this way (e.g. a tenant's own Discord receiver).
     # Chart default is alertmanagerConfigSelectorNilUsesHelmValues=true,
     # where nil means match-nothing — that's why we set these explicitly.
     # Matcher strategy is OnNamespace (operator default), which auto-
