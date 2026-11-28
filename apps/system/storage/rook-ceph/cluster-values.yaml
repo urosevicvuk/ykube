@@ -41,9 +41,12 @@ cephClusterSpec:
   # Rook creates the CSI client keys with the legacy `aes` type, which Ceph
   # Tentacle flags (HEALTH_WARN AUTH_INSECURE_CLIENT_KEY_TYPE). Bumping
   # keyGeneration past the current one (client.csi-*.1) re-creates them as
-  # aes256k.
+  # aes256k. With every key on aes256k, allowedCiphers stops the mons from
+  # accepting or minting legacy aes keys (AUTH_INSECURE_KEYS_*).
   security:
     cephx:
+      allowedCiphers:
+        - aes256k
       csi:
         keyRotationPolicy: KeyGeneration
         keyGeneration: 2
