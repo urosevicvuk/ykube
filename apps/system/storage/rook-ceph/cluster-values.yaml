@@ -38,6 +38,17 @@ cephClusterSpec:
       cluster:
         - 10.10.0.0/24
 
+  # Rook creates the CSI client keys with the legacy `aes` type, which Ceph
+  # Tentacle flags (HEALTH_WARN AUTH_INSECURE_CLIENT_KEY_TYPE). Bumping
+  # keyGeneration past the current one (client.csi-*.1) re-creates them as
+  # aes256k.
+  security:
+    cephx:
+      csi:
+        keyRotationPolicy: KeyGeneration
+        keyGeneration: 2
+        keyType: aes256k
+
   # Chart defaults are already 3 mons / 2 mgrs with allowMultiplePerNode: false.
   # On bare metal node = host = zone, so this is belt and braces: it keeps the
   # spread correct if a host ever runs more than one node (e.g. KubeVirt or
