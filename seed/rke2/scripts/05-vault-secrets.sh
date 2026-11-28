@@ -66,6 +66,7 @@ fi
 
 if section cloudflared/credentials; then
   path="$(prompt_value '  Path to the cloudflared tunnel credentials JSON (~/.cloudflared/<tunnel-id>.json)')"
+  path="${path/#\~/$HOME}"  # read does not expand ~
   [[ -f "${path}" ]] || die "File not found: ${path}"
   vault kv put kv/cloudflared/credentials credentials.json="@${path}"
 fi
