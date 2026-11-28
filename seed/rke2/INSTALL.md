@@ -53,7 +53,7 @@ phase 5):
 ws$ cd ~/Projects/urosevicvuk/ykube
 ws$ git switch -c feat/nixos-rke2          # or keep feat/talos-multinode, see PLAN "Open decisions"
 ws$ sed -i 's/\(targetRevision\|revision\): main$/\1: feat\/nixos-rke2/' root/app-of-apps.yaml appsets/*.yaml
-ws$ git diff --stat                        # app-of-apps + 6 appsets, 13 lines (raf-external pins its own tag, untouched)
+ws$ git diff --stat                        # app-of-apps + 6 appsets, 13 lines
 # commit + push this branch before step 8; at cutover, merge to main and flip them back
 ```
 

@@ -7,7 +7,7 @@
 # alerts emitted by the bundled rules (KubeNodeNotReady, etcd, kubelet,
 # Prometheus operator, alertmanager itself, etc.).
 #
-# Tenant-scoped alerts (raf-banka, ofnir, etc.) ship their own
+# Tenant-scoped alerts (ofnir, etc.) ship their own
 # AlertmanagerConfig in their own namespace with their own receiver —
 # the OnNamespace matcher strategy keeps the routes isolated.
 #
