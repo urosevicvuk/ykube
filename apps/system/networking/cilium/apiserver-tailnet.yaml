@@ -1,0 +1,32 @@
+# The Kubernetes API on the tailnet, highly available: the gateway-ingress
+# ProxyGroup (2 replicas) serves this Service as the Tailscale Service
+# `ykube-api`, a tailnet IP that doesn't belong to any one node, and the
+# selector follows the API server static pods' readiness, so a down node
+# drops out. A kubeconfig pointing at one node's address is down with that node.
+#
+# Plain TCP, no tailnet HTTPS: TLS is still the API server's own, and kubectl
+# keeps authenticating with the admin client certificate. The kubeconfig uses
+# the Service's tailnet IP (MagicDNS is off on this tailnet) with
+# `tls-server-name: kubernetes`, a name every API server certificate carries.
+#
+# Lives in the cilium app only because that app is the one rendered into
+# kube-system, where the API server pods (and so the selector) are.
+apiVersion: v1
+kind: Service
+metadata:
+  name: kube-apiserver-tailnet
+  annotations:
+    tailscale.com/proxy-group: gateway-ingress
+    tailscale.com/hostname: ykube-api
+    tailscale.com/tags: "tag:k8s-ingress"
+spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
+  selector:
+    component: kube-apiserver
+    tier: control-plane
+  ports:
+    - name: https
+      port: 443
+      targetPort: 6443
+      protocol: TCP

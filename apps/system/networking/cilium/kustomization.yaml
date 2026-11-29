@@ -13,6 +13,7 @@ resources:
   - l2-announcement-policy.yaml
   - kube-system-allow-cluster.yaml
   - httproute.yaml
+  - apiserver-tailnet.yaml
   # CCNPs disabled — a CCNP that selects reserved:host implicitly turns on
   # host-firewall enforcement, which adds another moving piece while we're
   # stabilizing the base cluster. Re-enable once everything else works.
