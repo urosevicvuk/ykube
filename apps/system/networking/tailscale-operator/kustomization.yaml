@@ -6,6 +6,7 @@ resources:
   - namespace.yaml
   - secrets.yaml
   - proxygroup-gateway-ingress.yaml
+  - proxygroup-kube-apiserver.yaml
 
 helmCharts:
   - name: tailscale-operator

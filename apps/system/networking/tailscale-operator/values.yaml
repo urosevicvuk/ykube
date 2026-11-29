@@ -12,3 +12,9 @@
 #   proxyConfig.defaultTags:    ["tag:k8s"]
 # Those tag names must exist as tagOwners in Tailscale ACLs, and your
 # devices must be allowed to reach `tag:k8s:*` for the tailnet lane to work.
+
+# RBAC for the kube-apiserver ProxyGroup (proxygroup-kube-apiserver.yaml) to
+# impersonate tailnet callers. `mode` stays off: that is the older in-process
+# proxy inside the single operator pod.
+apiServerProxyConfig:
+  allowImpersonation: "true"
