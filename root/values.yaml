@@ -85,9 +85,7 @@ notifications:
         - on-sync-failed
         - on-health-degraded
 
-# Disabled until SSO is actually configured — enabling Dex without config
-# leaves a dormant pod + a login button that 500s. (Authentik will replace
-# the need for Dex entirely.)
+# Dex stays off: Argo CD talks to authentik directly (configs.cm oidc.config).
 dex:
   enabled: false
 
@@ -105,6 +103,17 @@ configs:
     # and ../appsets/* — by default kustomize forbids cross-directory resource refs.
     kustomize.buildOptions: "--enable-helm --load-restrictor=LoadRestrictionsNone"
     application.resourceTrackingMethod: annotation
+
+    # Login with authentik (apps/system/security/authentik/blueprints.yaml).
+    # The secret is the `oidc.authentik.clientSecret` key that ESO merges into
+    # argocd-secret (root/argocd-webhook-secret.yaml). The local `admin`
+    # account stays as the way in when authentik is down.
+    oidc.config: |
+      name: authentik
+      issuer: https://auth.urosevicvuk.dev/application/o/argocd/
+      clientID: argocd
+      clientSecret: $oidc.authentik.clientSecret
+      requestedScopes: [openid, profile, email]
 
     # Global compare options — applied to every Application's diff.
     resource.compareoptions: |
@@ -132,6 +141,12 @@ configs:
       managedFieldsManagers:
         - cilium-operator
         - external-secrets
+  # authentik group -> Argo CD role. Anyone else who logs in gets no access.
+  rbac:
+    policy.default: ""
+    scopes: "[groups]"
+    policy.csv: |
+      g, ykube-admins, role:admin
   params:
     server.insecure: "true"
   # Admin password is materialized into the `argocd-initial-admin-secret`

@@ -43,6 +43,21 @@ gitea:
   admin:
     existingSecret: forgejo-admin
 
+  # Login with authentik (apps/system/security/authentik/blueprints.yaml).
+  # The name is part of the callback URL (/user/oauth2/authentik/callback).
+  # ykube-admins become Forgejo admins; authentik decides who may log in at
+  # all (ykube-admins, ykube-users). authentik already asks for MFA, so
+  # Forgejo skips its own second factor for these logins.
+  oauth:
+    - name: authentik
+      provider: openidConnect
+      existingSecret: forgejo-oidc
+      autoDiscoverUrl: https://auth.urosevicvuk.dev/application/o/forgejo/.well-known/openid-configuration
+      scopes: "email profile"
+      groupClaimName: groups
+      adminGroup: ykube-admins
+      skip-local-2fa: true
+
   # DB password from CNPG-generated secret (forgejo-pg-app).
   additionalConfigFromEnvs:
     - name: GITEA__DATABASE__PASSWD
@@ -75,7 +90,15 @@ gitea:
       # LevelDB on the Ceph volume mounted at persistence.
       TYPE: level
     service:
-      DISABLE_REGISTRATION: true   # admin invites only — multi-tenant hygiene
+      # No sign-up form; accounts appear on the first authentik login only.
+      DISABLE_REGISTRATION: false
+      ALLOW_ONLY_EXTERNAL_REGISTRATION: true
+    oauth2_client:
+      ENABLE_AUTO_REGISTRATION: true
+      USERNAME: nickname
+      # An authentik user whose username or email matches an existing local
+      # account must enter that account's password once to link the two.
+      ACCOUNT_LINKING: login
 
 service:
   http:
