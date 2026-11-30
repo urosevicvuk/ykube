@@ -96,6 +96,33 @@ grafana:
       enabled: false
     security:
       cookie_secure: true
+    # Login with authentik (apps/system/security/authentik/blueprints.yaml);
+    # the login form stays for the local admin when authentik is down.
+    # ykube-admins become Grafana server admins, anyone else a Viewer.
+    auth.generic_oauth:
+      enabled: true
+      name: authentik
+      client_id: grafana
+      scopes: openid profile email
+      auth_url: https://auth.urosevicvuk.dev/application/o/authorize/
+      token_url: https://auth.urosevicvuk.dev/application/o/token/
+      api_url: https://auth.urosevicvuk.dev/application/o/userinfo/
+      signout_redirect_url: https://auth.urosevicvuk.dev/application/o/grafana/end-session/
+      login_attribute_path: preferred_username
+      name_attribute_path: name
+      email_attribute_path: email
+      groups_attribute_path: groups
+      role_attribute_path: contains(groups, 'ykube-admins') && 'GrafanaAdmin' || 'Viewer'
+      allow_assign_grafana_admin: true
+      use_pkce: true
+      allow_sign_up: true
+
+  # Client secret for auth.generic_oauth, from Vault kv/authentik/oidc.
+  envValueFrom:
+    GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+      secretKeyRef:
+        name: grafana-oidc
+        key: client-secret
 
   service:
     type: ClusterIP

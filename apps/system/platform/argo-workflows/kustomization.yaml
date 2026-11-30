@@ -5,6 +5,7 @@ namespace: argo-workflows
 resources:
   - namespace.yaml
   - cnpg-cluster.yaml
+  - secrets.yaml
   - httproute.yaml
 
 helmCharts:

@@ -31,14 +31,31 @@ controller:
 
 server:
   enabled: true
-  # Tailscale handles user identity. authMode `server` makes the UI act as
-  # the argo-server SA, no per-user login required.
+  # Login with authentik (apps/system/security/authentik/blueprints.yaml),
+  # which only lets ykube-admins in; every logged-in user acts as the
+  # argo-server SA (sso.rbac off). `client` keeps `argo` CLI access with a
+  # Kubernetes token.
   authModes:
-    - server
+    - sso
+    - client
+  sso:
+    enabled: true
+    issuer: https://auth.urosevicvuk.dev/application/o/argo-workflows/
+    clientId:
+      name: argo-server-sso
+      key: client-id
+    clientSecret:
+      name: argo-server-sso
+      key: client-secret
+    redirectUrl: https://workflows.urosevicvuk.dev/oauth2/callback
+    scopes:
+      - email
+      - profile
+    rbac:
+      enabled: false
   serviceType: ClusterIP
   # HTTPRoute terminates TLS; server serves plain HTTP to envoy.
   extraArgs:
-    - --auth-mode=server
     - --secure=false
 
 # Create the default `argo-workflow` SA used by Workflows for pod creation.
