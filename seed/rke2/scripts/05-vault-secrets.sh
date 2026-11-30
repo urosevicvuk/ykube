@@ -3,7 +3,7 @@
 # repo reads (kv/*). Interactive; skips paths that already exist.
 #
 # Covers every `remoteRef.key` / `dataFrom.extract.key` under apps/ and root/
-# as of 2026-11-26. Add a block here when a new ExternalSecret lands.
+# as of 2026-11-30. Add a block here when a new ExternalSecret lands.
 #
 # MIGRATING FROM firelink: some values must be COPIED, not regenerated, or the
 # data they protect becomes unreadable. Read them from firelink's Vault first:
@@ -118,6 +118,17 @@ if section harbor/registry-secret; then
     vault kv put kv/harbor/registry-secret \
       secret="$(openssl rand -hex 32)" core="$(openssl rand -hex 32)" jobservice="$(openssl rand -hex 32)"
   fi
+fi
+
+# --- Security -----------------------------------------------------------
+
+if section authentik/core; then
+  log "  The secret key is generated; never change it once authentik has started."
+  log "  The bootstrap pair becomes the akadmin login on the first start only."
+  vault kv put kv/authentik/core \
+    secret-key="$(openssl rand -base64 60 | tr -d '\n')" \
+    bootstrap-email="$(prompt_value '  akadmin email')" \
+    bootstrap-password="$(prompt_secret '  akadmin password (store it in Vaultwarden)')"
 fi
 
 # --- Homelab ------------------------------------------------------------

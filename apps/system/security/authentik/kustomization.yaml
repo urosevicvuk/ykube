@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: authentik
+
+resources:
+  - namespace.yaml
+  - cnpg-cluster.yaml
+  - secrets.yaml
+  - httproute.yaml
+
+helmCharts:
+  - name: authentik
+    repo: https://charts.goauthentik.io
+    version: 2026.8.7  # renovate: depName=authentik registryUrl=https://charts.goauthentik.io
+    releaseName: authentik
+    namespace: authentik
+    valuesFile: values.yaml
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/part-of: system
+      app.kubernetes.io/managed-by: argocd
