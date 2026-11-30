@@ -137,12 +137,18 @@ cephClusterSpec:
 #   ceph-block-2x   hdd, 2 copies, min_size 1. Survives losing any one host,
 #                   but with no spare copy until it's back. Bulk data that is
 #                   replicated elsewhere or can be regenerated (caches, images).
-#   ceph-block-ssd  ssd, 2 copies, min_size 1. The fast tier, for
-#                   latency-sensitive data that is already replicated by its
-#                   app or regenerable: every CNPG Postgres (own replica on
-#                   another host), Vault (3 raft members), Prometheus / Loki /
-#                   Tempo / Pyroscope / Grafana / Alertmanager. 2 copies because
-#                   the SSDs are small.
+#   ceph-block-ssd  ssd, 3 copies, min_size 2. The fast tier: every CNPG
+#                   Postgres, Vault, Prometheus / Loki / Tempo / Pyroscope /
+#                   Grafana / Alertmanager. It was 2 copies / min_size 1 until
+#                   2026-11-30, when a drain left one copy, that copy's SSD
+#                   (osd.14, a cheap SSD120GXQC8B017T) failed checksums, and
+#                   five blocks were lost. Writes acknowledged with one copy
+#                   are only as good as that one disk.
+#
+# pg_num_min 32 on every block pool: with little data the autoscaler shrank
+# each pool to ONE placement group, so a whole pool lived on just `size` disks
+# (all SSD data on osd.14 + osd.15, the other eight SSDs empty) and one bad
+# disk touched every volume in it. 32 PGs spread each pool over all its disks.
 #
 # Don't use an SSD as DB/WAL device for the HDD OSDs: one SSD failure would
 # take every HDD OSD behind it down with it.
@@ -156,6 +162,8 @@ cephBlockPools:
       deviceClass: hdd
       replicated:
         size: 3
+      parameters:
+        pg_num_min: "32"
     storageClass:
       enabled: true
       name: ceph-block
@@ -191,6 +199,7 @@ cephBlockPools:
       # one host is offline — i.e. on every rolling OS/RKE2 upgrade reboot.
       parameters:
         min_size: "1"
+        pg_num_min: "32"
     storageClass:
       enabled: true
       name: ceph-block-2x
@@ -205,11 +214,13 @@ cephBlockPools:
       failureDomain: host
       deviceClass: ssd
       replicated:
-        size: 2
-      # Same reasoning as the 2x tier: keep serving with one copy while a host
-      # is down for a rolling reboot.
+        size: 3
+      # min_size 2: a write is acknowledged only once two hosts have it, so a
+      # host going away never leaves the newest data on a single disk. With 3
+      # copies a rolling reboot still leaves two, so I/O keeps flowing.
       parameters:
-        min_size: "1"
+        min_size: "2"
+        pg_num_min: "32"
     storageClass:
       enabled: true
       name: ceph-block-ssd
