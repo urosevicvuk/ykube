@@ -40,9 +40,16 @@ cephClusterSpec:
 
   # The CSI client keys MUST stay `aes`: the node plugin maps RBD volumes with
   # the kernel client (krbd), and the 6.12 kernel can't load an aes256k key
-  # ("rbd: failed to add secret ... to kernel: Invalid argument"). Already
-  # mapped volumes keep working, so a switch only shows up on the next mount.
+  # ("rbd: failed to add secret ... to kernel: Invalid argument").
   # Generation 3 rotates the keys back from the aes256k generation 2.
+  #
+  # Bumping keyGeneration (or changing keyType) is the only thing that rotates
+  # these keys, and it strands every volume already mapped: krbd keeps the old
+  # key, existing OSD connections carry on, and the first NEW connection (any
+  # OSD restart) fails with `libceph: cephx ... failed: -13`, hanging that I/O
+  # forever while Ceph says HEALTH_OK. Right after a bump, restart every pod
+  # with an RBD volume (or reboot the nodes one at a time) BEFORE any OSD
+  # restarts, and check `journalctl -k | grep -- -13` on each node.
   # Ceph Tentacle's AUTH_INSECURE_* warnings about this are muted in the
   # cluster instead (ceph health mute ... --sticky); revisit when the node
   # kernels support aes256k. allowedCiphers is explicit because Rook writes it
