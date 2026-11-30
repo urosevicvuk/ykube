@@ -149,6 +149,9 @@ cephClusterSpec:
 # each pool to ONE placement group, so a whole pool lived on just `size` disks
 # (all SSD data on osd.14 + osd.15, the other eight SSDs empty) and one bad
 # disk touched every volume in it. 32 PGs spread each pool over all its disks.
+# Ceph rejects a pg_num_min above the pool's current pg_num, so an existing
+# pool needs one manual `ceph osd pool set <pool> pg_num 32` before Rook's
+# next reconcile can set the floor; new pools get it at creation.
 #
 # Don't use an SSD as DB/WAL device for the HDD OSDs: one SSD failure would
 # take every HDD OSD behind it down with it.
