@@ -6,6 +6,7 @@ resources:
   - namespace.yaml
   - cnpg-cluster.yaml
   - secrets.yaml
+  - blueprints.yaml
   - httproute.yaml
 
 helmCharts:
