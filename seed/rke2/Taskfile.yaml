@@ -45,6 +45,11 @@ tasks:
     cmds:
       - bash {{.TASKFILE_DIR}}/scripts/05-vault-secrets.sh
 
+  vault:oidc:
+    desc: 06 — Vault login with authentik (after authentik is up)
+    cmds:
+      - bash {{.TASKFILE_DIR}}/scripts/06-vault-oidc.sh
+
   vault:unseal:
     desc: Unseal every Vault replica (after node reboots)
     cmds:

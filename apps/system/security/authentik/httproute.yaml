@@ -1,17 +1,15 @@
-# Tailnet-only while it's being set up and while only tailnet clients use it
-# (kubectl, and the admin UIs once they move to gateway-internal). It moves to
-# gateway-external when a public app (Harbor, Forgejo, OpenCloud) logs in
-# through it, since browsers off the tailnet must reach the login page.
+# Public, through the Cloudflare tunnel: browsers off the tailnet (friends on
+# Forgejo and Immich, the Immich phone app) must reach the login page, and the
+# apps' servers fetch tokens from the same URL. authentik is built to face the
+# internet; accounts carry MFA and it rate-limits failed logins per IP.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: authentik
   namespace: authentik
-  annotations:
-    external-dns.kubernetes.io/cloudflare-proxied: "false"
 spec:
   parentRefs:
-    - name: gateway-internal
+    - name: gateway-external
       namespace: envoy-gateway-system
       group: gateway.networking.k8s.io
       kind: Gateway

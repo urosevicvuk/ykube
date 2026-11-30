@@ -1,8 +1,10 @@
 # authentik identity provider: one login for kubectl (OIDC) and the admin UIs.
 #
-# Config comes from two Secrets instead of the chart's generated one:
+# Config comes from three Secrets instead of the chart's generated one:
 #   authentik-config  (ESO, Vault kv/authentik/core): secret key + bootstrap
 #   authentik-pg-app  (CNPG): the database password
+#   authentik-oidc-clients (ESO, Vault kv/authentik/oidc): client secrets for
+#                     the blueprints in blueprints.yaml
 # Env vars set here win over the envFrom secret.
 
 authentik:
@@ -24,6 +26,9 @@ global:
         secretKeyRef:
           name: authentik-pg-app
           key: password
+  envFrom:
+    - secretRef:
+        name: authentik-oidc-clients
   # Spread the two replicas of each component over different hosts.
   topologySpreadConstraints:
     - maxSkew: 1
@@ -64,3 +69,8 @@ worker:
 
 postgresql:
   enabled: false
+
+# Mounted into the worker, which applies every `.yaml` key in them.
+blueprints:
+  configMaps:
+    - authentik-blueprints-ykube

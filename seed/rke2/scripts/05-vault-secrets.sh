@@ -131,6 +131,26 @@ if section authentik/core; then
     bootstrap-password="$(prompt_secret '  akadmin password (store it in Vaultwarden)')"
 fi
 
+# One random secret per OIDC client in apps/system/security/authentik/
+# blueprints.yaml; both authentik and the app read it from here. Nothing to
+# type or keep: a missing client is generated, existing ones are left alone.
+log "kv/authentik/oidc"
+oidc_clients=(argocd grafana argo-workflows harbor vault forgejo immich)
+oidc_existing="$(vault kv get -format=json kv/authentik/oidc 2>/dev/null | jq -r '.data.data | keys[]' || true)"
+oidc_new=()
+for client in "${oidc_clients[@]}"; do
+  grep -qx -- "${client}" <<<"${oidc_existing}" || oidc_new+=("${client}=$(openssl rand -hex 32)")
+done
+if ((${#oidc_new[@]} == 0)); then
+  warn "  every client already has a secret — skipping"
+elif [[ -n "${oidc_existing}" ]]; then
+  vault kv patch kv/authentik/oidc "${oidc_new[@]}" >/dev/null
+  log "  generated: ${oidc_new[*]%%=*}"
+else
+  vault kv put kv/authentik/oidc "${oidc_new[@]}" >/dev/null
+  log "  generated: ${oidc_new[*]%%=*}"
+fi
+
 # --- Homelab ------------------------------------------------------------
 
 if section n8n/encryption; then
