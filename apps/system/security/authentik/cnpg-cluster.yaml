@@ -1,0 +1,32 @@
+# authentik keeps everything in Postgres (sessions, cache and the task queue
+# too, since Redis was dropped in 2025.10), so it gets the usual two-instance
+# CNPG cluster. CNPG writes the app credentials to `authentik-pg-app`.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: authentik-pg
+  namespace: authentik
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  instances: 2
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: topology.kubernetes.io/zone
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.4
+  storage:
+    size: 5Gi
+    storageClass: ceph-block-ssd
+  bootstrap:
+    initdb:
+      database: authentik
+      owner: authentik
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  monitoring:
+    enablePodMonitor: true
