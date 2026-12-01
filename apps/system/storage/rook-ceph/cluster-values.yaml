@@ -103,7 +103,9 @@ cephClusterSpec:
   # Taking a disk out of this list is NOT enough to retire it: the prepare
   # job re-adopts any disk still holding an OSD of this cluster and the OSD
   # comes back "in". Mark it out, wait for active+clean, purge it, then wipe
-  # the disk (wipefs -a + zero the first 200 MiB) before the operator runs.
+  # the disk before the operator runs: wipefs -a, then zero 4 MiB at 0, 1, 10,
+  # 100 and 1000 GiB. Ceph 19+ keeps a BlueStore label copy at each of those
+  # offsets (bluestore_bdev_label_multi), and any copy left is enough.
   # Device class (hdd/ssd) is auto-detected from the kernel's rotational flag;
   # the pools below are pinned to one class each.
   storage:
