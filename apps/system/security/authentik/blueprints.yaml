@@ -12,6 +12,9 @@
 # The `groups` claim (from the profile scope) carries the group names, which
 # each app maps to its own roles.
 #
+# grant_types must be listed: authentik 2026.x defaults it to empty, which
+# rejects every login with "invalid_request: The request is otherwise malformed".
+#
 # Redirect URIs per app are the ones its docs give; a mismatch shows up as
 # "redirect_uri mismatch" on the authentik error page.
 apiVersion: v1
@@ -45,6 +48,7 @@ data:
           invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
           signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
           client_type: confidential
+          grant_types: [authorization_code, refresh_token]
           client_id: argocd
           client_secret: !Env OIDC_SECRET_ARGOCD
           redirect_uris:
@@ -81,6 +85,7 @@ data:
           invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
           signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
           client_type: confidential
+          grant_types: [authorization_code, refresh_token]
           client_id: grafana
           client_secret: !Env OIDC_SECRET_GRAFANA
           redirect_uris:
@@ -117,6 +122,7 @@ data:
           invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
           signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
           client_type: confidential
+          grant_types: [authorization_code, refresh_token]
           client_id: argo-workflows
           client_secret: !Env OIDC_SECRET_WORKFLOWS
           redirect_uris:
@@ -153,6 +159,7 @@ data:
           invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
           signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
           client_type: confidential
+          grant_types: [authorization_code, refresh_token]
           client_id: harbor
           client_secret: !Env OIDC_SECRET_HARBOR
           redirect_uris:
@@ -190,6 +197,7 @@ data:
           invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
           signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
           client_type: confidential
+          grant_types: [authorization_code, refresh_token]
           client_id: vault
           client_secret: !Env OIDC_SECRET_VAULT
           redirect_uris:
@@ -228,6 +236,7 @@ data:
           invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
           signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
           client_type: public
+          grant_types: [authorization_code, refresh_token]
           client_id: kubernetes
           redirect_uris:
             - matching_mode: strict
@@ -265,6 +274,7 @@ data:
           invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
           signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
           client_type: confidential
+          grant_types: [authorization_code, refresh_token]
           client_id: forgejo
           client_secret: !Env OIDC_SECRET_FORGEJO
           redirect_uris:
@@ -307,6 +317,7 @@ data:
           invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
           signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
           client_type: confidential
+          grant_types: [authorization_code, refresh_token]
           client_id: immich
           client_secret: !Env OIDC_SECRET_IMMICH
           redirect_uris:
