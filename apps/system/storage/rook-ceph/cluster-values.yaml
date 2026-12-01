@@ -100,6 +100,10 @@ cephClusterSpec:
   # unreadable blocks (bad crc32c on osd.14 and osd.5, read retries on
   # osd.12). Still physically in the servers until replaced by enterprise
   # SSDs with power-loss protection, two per host.
+  # Taking a disk out of this list is NOT enough to retire it: the prepare
+  # job re-adopts any disk still holding an OSD of this cluster and the OSD
+  # comes back "in". Mark it out, wait for active+clean, purge it, then wipe
+  # the disk (wipefs -a + zero the first 200 MiB) before the operator runs.
   # Device class (hdd/ssd) is auto-detected from the kernel's rotational flag;
   # the pools below are pinned to one class each.
   storage:
