@@ -91,9 +91,15 @@ cephClusterSpec:
   # between boots), so a disk added later or a stray USB stick is never
   # taken. Boot disks, never listed: the NVMe on firelink1/2, and
   # ata-SQF-S25V1-128GDDBZ_AO2250813235001572 on firelink3.
-  # HDDs: 838 GB Seagate ST9900805SS (SAS). SSDs: 112 GB SSD120GXQC8B017T,
-  # 119 GB SQF-S25V1 and one 119 GB Samsung MZ7PC128 (SATA). Rook skips a
-  # disk with partitions or a filesystem: wipe reused disks first.
+  # HDDs: 838 GB Seagate ST9900805SS (SAS). SSDs: 119 GB SQF-S25V1 (one per
+  # host) and one 119 GB Samsung MZ7PC128 (SATA). Rook skips a disk with
+  # partitions or a filesystem: wipe reused disks first.
+  #
+  # Retired 2026-12-01 and left unlisted on purpose: the six no-name 112 GB
+  # SSD120GXQC8B017T (osd.4, 5, 12, 13, 14, 15). They returned corrupt or
+  # unreadable blocks (bad crc32c on osd.14 and osd.5, read retries on
+  # osd.12). Still physically in the servers until replaced by enterprise
+  # SSDs with power-loss protection, two per host.
   # Device class (hdd/ssd) is auto-detected from the kernel's rotational flag;
   # the pools below are pinned to one class each.
   storage:
@@ -106,24 +112,18 @@ cephClusterSpec:
           - name: /dev/disk/by-id/wwn-0x5000c50059be018b # HDD
           - name: /dev/disk/by-id/wwn-0x5000c50059bdb98b # HDD
           - name: /dev/disk/by-id/ata-SQF-S25V1-128GDDBZ_AO2250711166000932 # SSD
-          - name: /dev/disk/by-id/ata-SSD120GXQC8B017T_7FC0072408B301264426 # SSD
-          - name: /dev/disk/by-id/ata-SSD120GXQC8B017T_7F5F0724080801262850 # SSD
       - name: firelink2
         devices:
           - name: /dev/disk/by-id/wwn-0x5000c50059c5712b # HDD
           - name: /dev/disk/by-id/wwn-0x5000c50059be190f # HDD
           - name: /dev/disk/by-id/ata-SQF-S25V1-128GDDBZ_AO2250602114001423 # SSD
-          - name: /dev/disk/by-id/ata-SSD120GXQC8B017T_7FEF0724150801270999 # SSD
           - name: /dev/disk/by-id/wwn-0x5002538043584d30 # SSD (Samsung)
       - name: firelink3
         devices:
           - name: /dev/disk/by-id/wwn-0x5000c50059c41727 # HDD
           - name: /dev/disk/by-id/wwn-0x5000c50059c3e2f3 # HDD
           - name: /dev/disk/by-id/wwn-0x5000c50059c45cbf # HDD
-          - name: /dev/disk/by-id/ata-SSD120GXQC8B017T_7D070724080801264212 # SSD
-          - name: /dev/disk/by-id/ata-SSD120GXQC8B017T_7FC0072408B301264416 # SSD
           - name: /dev/disk/by-id/ata-SQF-S25V1-128GDDBZ_AO2250711166001272 # SSD
-          - name: /dev/disk/by-id/ata-SSD120GXQC8B017T_FF2E07241A8201274946 # SSD
 
 # Block tiers. Every pool puts each copy on a different host
 # (failureDomain: host; not zone: Rook drops a zone label whose value equals
