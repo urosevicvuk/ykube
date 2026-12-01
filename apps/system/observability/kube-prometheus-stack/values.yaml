@@ -87,6 +87,10 @@ grafana:
     storageClassName: ceph-block-ssd
     accessModes: [ReadWriteOnce]
     size: 5Gi
+  # The volume is ReadWriteOnce: stop the old pod before starting the new one,
+  # or the new pod waits forever for the volume to detach.
+  deploymentStrategy:
+    type: Recreate
 
   grafana.ini:
     server:
