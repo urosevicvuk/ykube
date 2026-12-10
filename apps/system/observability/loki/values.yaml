@@ -53,7 +53,7 @@ singleBinary:
   replicas: 1
   persistence:
     enabled: true
-    storageClass: ceph-block-ssd
+    storageClass: ceph-block-2x
     size: 15Gi
     accessModes: [ReadWriteOnce]
   resources:

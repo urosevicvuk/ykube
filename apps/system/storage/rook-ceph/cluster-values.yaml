@@ -142,10 +142,10 @@ cephClusterSpec:
 #                   a spare copy left. Bulk data that exists nowhere else.
 #   ceph-block-2x   hdd, 2 copies, min_size 1. Survives losing any one host,
 #                   but with no spare copy until it's back. Bulk data that is
-#                   replicated elsewhere or can be regenerated (caches, images).
+#                   replicated elsewhere or can be regenerated (caches, images,
+#                   Prometheus / Loki / Tempo / Pyroscope / Grafana / Alertmanager).
 #   ceph-block-ssd  ssd, 3 copies, min_size 2. The fast tier: every CNPG
-#                   Postgres, Vault, Prometheus / Loki / Tempo / Pyroscope /
-#                   Grafana / Alertmanager. It was 2 copies / min_size 1 until
+#                   Postgres and Vault. It was 2 copies / min_size 1 until
 #                   2026-11-30, when a drain left one copy, that copy's SSD
 #                   (osd.14, a cheap SSD120GXQC8B017T) failed checksums, and
 #                   five blocks were lost. Writes acknowledged with one copy
