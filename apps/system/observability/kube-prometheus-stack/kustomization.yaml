@@ -8,7 +8,7 @@ resources:
   - httproute-grafana.yaml
   - httproute-prometheus.yaml
   - httproute-alertmanager.yaml
-  - alertmanager-config.yaml
+  - platform-alerts.yaml
 
 helmCharts:
   - name: kube-prometheus-stack

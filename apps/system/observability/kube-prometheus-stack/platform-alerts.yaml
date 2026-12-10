@@ -1,0 +1,129 @@
+# Cluster platform alerts for services that already expose Prometheus metrics
+# via ServiceMonitor/PodMonitor but do not ship their own PrometheusRules
+# (Vault, CloudNativePG, cert-manager, External Secrets Operator).
+# Rook-Ceph ships its own PrometheusRule (`rook-ceph/prometheus-ceph-rules`),
+# and ArgoCD alerts via its built-in notifications controller (`argocd` topic).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: platform-alerts
+  namespace: kube-prometheus-stack
+spec:
+  groups:
+    - name: vault
+      rules:
+        - alert: VaultReplicaNotReady
+          expr: |
+            kube_pod_status_ready{namespace="vault", pod=~"vault-[0-9]+", condition="true"} == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Vault replica {{ $labels.pod }} is not ready (likely sealed)"
+            description: "Vault pod {{ $labels.pod }} has been unready for 5m. After a node reboot, run `task -d seed/rke2 vault:unseal`."
+
+        - alert: VaultNoActiveLeader
+          expr: |
+            absent(vault_core_unsealed == 1) or vault_core_unsealed == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Vault has no active unsealed leader"
+            description: "No Vault replica is reporting unsealed/active. ExternalSecrets and OIDC/secret reads will fail until Vault is unsealed (`task -d seed/rke2 vault:unseal`)."
+
+    - name: cloudnative-pg
+      rules:
+        - alert: CNPGInstanceDown
+          expr: |
+            cnpg_collector_up == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Postgres instance {{ $labels.namespace }}/{{ $labels.pod }} is down"
+            description: "CNPG cluster {{ $labels.cluster }} instance {{ $labels.pod }} in namespace {{ $labels.namespace }} is unreachable."
+
+        - alert: CNPGNoStreamingReplica
+          expr: |
+            cnpg_pg_replication_in_recovery == 0 and cnpg_pg_replication_streaming_replicas < 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Postgres {{ $labels.namespace }}/{{ $labels.cluster }} has no streaming replica"
+            description: "Primary {{ $labels.pod }} in {{ $labels.namespace }} has 0 streaming standbys — HA failover is degraded."
+
+        - alert: CNPGReplicationLagHigh
+          expr: |
+            cnpg_pg_replication_lag > 30
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Postgres replication lag > 30s on {{ $labels.namespace }}/{{ $labels.cluster }}"
+            description: "Replica {{ $labels.pod }} in {{ $labels.namespace }} is lagging by {{ $value | humanizeDuration }}."
+
+        - alert: CNPGManualSwitchoverRequired
+          expr: |
+            cnpg_collector_manual_switchover_required == 1
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Postgres {{ $labels.namespace }}/{{ $labels.cluster }} requires manual switchover"
+            description: "CNPG cluster {{ $labels.cluster }} in {{ $labels.namespace }} flagged manual_switchover_required."
+
+        - alert: CNPGFencingOn
+          expr: |
+            cnpg_collector_fencing_on == 1
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Postgres {{ $labels.namespace }}/{{ $labels.cluster }} is fenced"
+            description: "Instance {{ $labels.pod }} in {{ $labels.namespace }} has fencing enabled."
+
+    - name: cert-manager
+      rules:
+        - alert: CertManagerCertificateNotReady
+          expr: |
+            certmanager_certificate_ready_status{condition="True"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "TLS certificate {{ $labels.exported_namespace }}/{{ $labels.name }} is not ready"
+            description: "cert-manager Certificate {{ $labels.name }} in {{ $labels.exported_namespace }} has not been Ready for 15m."
+
+        - alert: CertManagerCertificateExpiringSoon
+          expr: |
+            (certmanager_certificate_expiration_timestamp_seconds - time()) < 14 * 86400
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "TLS certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in < 14 days"
+            description: "Certificate {{ $labels.name }} in {{ $labels.exported_namespace }} expires in {{ $value | humanizeDuration }}. Check cert-manager renewal."
+
+        - alert: CertManagerCertificateExpiringCritical
+          expr: |
+            (certmanager_certificate_expiration_timestamp_seconds - time()) < 5 * 86400
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: "TLS certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in < 5 days"
+            description: "Certificate {{ $labels.name }} in {{ $labels.exported_namespace }} expires in {{ $value | humanizeDuration }}."
+
+    - name: external-secrets
+      rules:
+        - alert: ExternalSecretSyncFailed
+          expr: |
+            externalsecret_status_condition{condition="Ready", status="True"} == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ExternalSecret {{ $labels.exported_namespace }}/{{ $labels.name }} failed to sync"
+            description: "ExternalSecret {{ $labels.name }} in {{ $labels.exported_namespace }} has been Ready=False for 10m."
