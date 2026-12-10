@@ -1,0 +1,4 @@
+# GitHub Linguist treats YAML as data and hides it from the Languages bar
+# by default; this repo is primarily Kubernetes/GitOps YAML manifests.
+*.yaml linguist-detectable=true
+*.yml linguist-detectable=true
