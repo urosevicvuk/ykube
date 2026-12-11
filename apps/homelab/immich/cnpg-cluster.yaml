@@ -23,7 +23,7 @@ spec:
     apiGroup: postgresql.cnpg.io
     kind: ClusterImageCatalog
     name: postgresql-vectorchord
-    major: 14
+    major: 18
   postgresql:
     shared_preload_libraries:
       - vchord.so
