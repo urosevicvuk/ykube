@@ -8,6 +8,9 @@
   "description": "0 = unlimited, overriding config:recommended's prHourlyLimit 2 / prConcurrentLimit 10. Every available update opens a PR immediately rather than queueing in the dashboard's Rate-Limited section. Opening a PR is not deploying -- ArgoCD only acts on what lands on main -- so the cost is PR noise and CI minutes, not risk.",
   "prHourlyLimit": 0,
   "prConcurrentLimit": 0,
+  "labels": [
+    "dependencies"
+  ],
   "kubernetes": {
     "managerFilePatterns": [
       "/apps/.+\\.yaml$/"
@@ -80,6 +83,112 @@
         "root/**"
       ],
       "minimumReleaseAge": "3 days"
+    },
+    {
+      "description": "PR area labels. Kept separate from the grouping rules above so major updates (which stay ungrouped) and every manager still get labeled.",
+      "matchFileNames": [
+        "root/**"
+      ],
+      "addLabels": [
+        "system",
+        "argocd"
+      ]
+    },
+    {
+      "matchFileNames": [
+        "apps/system/**"
+      ],
+      "addLabels": [
+        "system"
+      ]
+    },
+    {
+      "matchFileNames": [
+        "apps/system/security/**"
+      ],
+      "addLabels": [
+        "security"
+      ]
+    },
+    {
+      "matchFileNames": [
+        "apps/system/storage/**"
+      ],
+      "addLabels": [
+        "storage"
+      ]
+    },
+    {
+      "matchFileNames": [
+        "apps/system/networking/**"
+      ],
+      "addLabels": [
+        "networking"
+      ]
+    },
+    {
+      "matchFileNames": [
+        "apps/system/platform/**"
+      ],
+      "addLabels": [
+        "platform"
+      ]
+    },
+    {
+      "matchFileNames": [
+        "apps/system/observability/**"
+      ],
+      "addLabels": [
+        "observability"
+      ]
+    },
+    {
+      "matchFileNames": [
+        "apps/homelab/**"
+      ],
+      "addLabels": [
+        "homelab"
+      ]
+    },
+    {
+      "matchFileNames": [
+        "apps/morel/**"
+      ],
+      "addLabels": [
+        "morel"
+      ]
+    },
+    {
+      "matchFileNames": [
+        "apps/eko-servis/**"
+      ],
+      "addLabels": [
+        "eko-servis"
+      ]
+    },
+    {
+      "matchFileNames": [
+        "apps/ofnir/**"
+      ],
+      "addLabels": [
+        "ofnir"
+      ]
+    },
+    {
+      "matchFileNames": [
+        "apps/raf/**"
+      ],
+      "addLabels": [
+        "raf"
+      ]
+    },
+    {
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "addLabels": [
+        "major"
+      ]
     }
   ]
 }
