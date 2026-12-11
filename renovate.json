@@ -27,6 +27,18 @@
         "# renovate: depName=(?<depName>[^\\s]+)\\s+- https://github.com/[^/]+/[^/]+/releases/download/(?<currentValue>v[0-9.]+)/"
       ],
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Bump CloudNativePG PostgreSQL minor/patch tags in ClusterImageCatalog (keeping major and OS flavor fixed per entry)",
+      "managerFilePatterns": [
+        "/apps/system/storage/cloudnative-pg/image-catalog\\.yaml$/"
+      ],
+      "matchStrings": [
+        "image:\\s*(?<depName>ghcr\\.io/cloudnative-pg/postgresql):(?<currentValue>[0-9]+\\.[0-9]+-(?:minimal|standard|system)-(?:bookworm|trixie))"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)-(?<compatibility>(?:minimal|standard|system)-(?:bookworm|trixie))$"
     }
   ],
   "packageRules": [
@@ -75,6 +87,14 @@
       "matchFileNames": ["apps/system/platform/**"],
       "matchUpdateTypes": ["minor", "patch"],
       "groupName": "platform"
+    },
+    {
+      "description": "Each ClusterImageCatalog entry is pinned to a specific PostgreSQL major slot; only bump minor/patch releases within that major.",
+      "matchFileNames": [
+        "apps/system/storage/cloudnative-pg/image-catalog.yaml"
+      ],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     },
     {
       "description": "Let a release sit before offering it, so yanked or immediately-hotfixed releases never reach a PR.",

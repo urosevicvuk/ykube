@@ -1,0 +1,14 @@
+# Shared PostgreSQL image catalog for all standard CloudNativePG clusters.
+# Clusters reference a major version via `spec.imageCatalogRef`, so minor/patch
+# bumps (tracked by Renovate) happen in this one file instead of every cluster.
+# Major version upgrades are done explicitly by raising `major:` on each Cluster.
+apiVersion: postgresql.cnpg.io/v1
+kind: ClusterImageCatalog
+metadata:
+  name: postgresql-standard-trixie
+spec:
+  images:
+    - major: 16
+      image: ghcr.io/cloudnative-pg/postgresql:16.14-standard-trixie
+    - major: 18
+      image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie

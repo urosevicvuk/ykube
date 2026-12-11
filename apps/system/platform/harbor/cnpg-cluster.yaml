@@ -18,7 +18,11 @@ spec:
     enablePodAntiAffinity: true
     podAntiAffinityType: required
     topologyKey: topology.kubernetes.io/zone
-  imageName: ghcr.io/cloudnative-pg/postgresql:16.4
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    name: postgresql-standard-trixie
+    major: 16
   storage:
     size: 10Gi
     storageClass: ceph-block-ssd

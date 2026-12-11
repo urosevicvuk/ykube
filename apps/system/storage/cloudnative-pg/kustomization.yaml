@@ -4,6 +4,7 @@ namespace: cloudnative-pg
 
 resources:
   - namespace.yaml
+  - image-catalog.yaml
 
 helmCharts:
   - name: cloudnative-pg
