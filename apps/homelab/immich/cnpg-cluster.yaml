@@ -1,15 +1,9 @@
-# Immich expects vectorchord 0.4.x on Postgres 14 (matches the upstream
-# `ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0` image but
-# packaged for CNPG by tensorchord). Newer vectorchord majors are not
-# schema-compatible — do not bump to 1.x without Immich also accepting the
-# newer extension.
+# Immich uses VectorChord (`vchord.so`, >= 0.3 and < 2.0) on Postgres 14-18 via
+# the shared `postgresql-vectorchord` ClusterImageCatalog.
 #
 # vchord must be in shared_preload_libraries — the image bundles the .so
 # but Postgres still needs to load it at startup, otherwise `CREATE EXTENSION
 # vchord` fails with "vchord must be loaded via shared_preload_libraries".
-# Note: this image bundles ONLY vectorchord (vchord), not pgvectors (vectors).
-# Immich's own postgres image bundles both, but Immich v2 with
-# DB_VECTOR_EXTENSION=vectorchord only requires vchord.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -25,7 +19,11 @@ spec:
     enablePodAntiAffinity: true
     podAntiAffinityType: required
     topologyKey: topology.kubernetes.io/zone
-  imageName: ghcr.io/tensorchord/cloudnative-vectorchord:14-0.4.3
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    name: postgresql-vectorchord
+    major: 14
   postgresql:
     shared_preload_libraries:
       - vchord.so

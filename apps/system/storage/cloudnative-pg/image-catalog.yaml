@@ -1,4 +1,4 @@
-# Shared PostgreSQL image catalog for all standard CloudNativePG clusters.
+# Shared PostgreSQL image catalogs for CloudNativePG clusters.
 # Clusters reference a major version via `spec.imageCatalogRef`, so minor/patch
 # bumps (tracked by Renovate) happen in this one file instead of every cluster.
 # Major version upgrades are done explicitly by raising `major:` on each Cluster.
@@ -10,5 +10,22 @@ spec:
   images:
     - major: 16
       image: ghcr.io/cloudnative-pg/postgresql:16.14-standard-trixie
+    - major: 17
+      image: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie
     - major: 18
       image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
+---
+# Separate catalog for clusters needing the VectorChord extension (e.g. Immich);
+# CNPG allows one image per `major` per ClusterImageCatalog.
+apiVersion: postgresql.cnpg.io/v1
+kind: ClusterImageCatalog
+metadata:
+  name: postgresql-vectorchord
+spec:
+  images:
+    - major: 14
+      image: ghcr.io/tensorchord/cloudnative-vectorchord:14-1.1.1
+    - major: 17
+      image: ghcr.io/tensorchord/cloudnative-vectorchord:17-1.1.1
+    - major: 18
+      image: ghcr.io/tensorchord/cloudnative-vectorchord:18-1.1.1
