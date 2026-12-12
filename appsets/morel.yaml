@@ -8,6 +8,13 @@ metadata:
     # private repo's credentials before it can list anything.
     argocd.argoproj.io/sync-wave: "2"
 spec:
+  # Removing an app dir (or this AppSet) deletes the Application but leaves
+  # everything it deployed running: no resources-finalizer on the generated
+  # Applications. A rename or a bad generator result must never cascade into
+  # deleted namespaces, PVCs and databases. Clean up by hand after a real
+  # removal: kubectl delete ns <name>.
+  syncPolicy:
+    preserveResourcesOnDeletion: true
   generators:
     - git:
         # Manifests live in morelrs/infra, not here: ykube is a public personal
@@ -21,8 +28,6 @@ spec:
   template:
     metadata:
       name: 'morel-{{path.basename}}'
-      finalizers:
-        - resources-finalizer.argocd.argoproj.io
     spec:
       project: morel
       source:
