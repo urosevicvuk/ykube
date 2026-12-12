@@ -30,7 +30,7 @@ spec:
       port: 80
       allowedRoutes:
         namespaces:
-          from: All
+          from: Same
     # One listener per zone+pattern. Envoy needs per-listener `hostname:`
     # to generate distinct SNI matchers — a single listener with multiple
     # certificateRefs produces duplicate filter chains with the same matcher
@@ -40,6 +40,13 @@ spec:
     # match a single label only — they do NOT cover the bare apex. Need
     # both listeners so apex hostnames (e.g. `morel.rs`) and subdomains
     # (e.g. `www.morel.rs`) both attach correctly.
+    #
+    # Who may attach (namespace labels set by apps/system/security/tenants/,
+    # which tenants can't edit): urosevicvuk.dev only from namespaces WITHOUT
+    # `ykube.dev/tenant` (ours), each tenant zone only from that tenant's
+    # namespaces. Otherwise any tenant could claim e.g. login.urosevicvuk.dev
+    # with our wildcard cert. Same on gateway-internal. The plain-HTTP
+    # listener only serves the redirect route next to it (`from: Same`).
     - name: https-urosevicvuk
       protocol: HTTPS
       port: 443
@@ -52,7 +59,11 @@ spec:
             group: ""
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: ykube.dev/tenant
+                operator: DoesNotExist
     - name: https-urosevicvuk-apex
       protocol: HTTPS
       port: 443
@@ -65,7 +76,11 @@ spec:
             group: ""
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: ykube.dev/tenant
+                operator: DoesNotExist
     - name: https-morel
       protocol: HTTPS
       port: 443
@@ -78,7 +93,10 @@ spec:
             group: ""
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              ykube.dev/tenant: morel
     - name: https-morel-apex
       protocol: HTTPS
       port: 443
@@ -91,7 +109,10 @@ spec:
             group: ""
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              ykube.dev/tenant: morel
     - name: https-raf
       protocol: HTTPS
       port: 443
@@ -104,7 +125,10 @@ spec:
             group: ""
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              ykube.dev/tenant: raf
     - name: https-raf-apex
       protocol: HTTPS
       port: 443
@@ -117,7 +141,10 @@ spec:
             group: ""
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              ykube.dev/tenant: raf
     - name: https-ofnir
       protocol: HTTPS
       port: 443
@@ -130,7 +157,10 @@ spec:
             group: ""
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              ykube.dev/tenant: ofnir
     - name: https-ofnir-apex
       protocol: HTTPS
       port: 443
@@ -143,4 +173,7 @@ spec:
             group: ""
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              ykube.dev/tenant: ofnir

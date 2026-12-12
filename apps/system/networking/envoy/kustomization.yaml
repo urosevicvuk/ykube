@@ -2,7 +2,8 @@
 #
 # Owns:
 #   - The Envoy Gateway controller (Helm chart) in envoy-gateway-system.
-#   - The four wildcard TLS Certificates issued by cert-manager.
+#   - The ACME Issuers (namespaced, issuer.yaml) and the four wildcard
+#     TLS Certificates they issue.
 #   - gateway-external/ — public lane (cloudflared origin).
 #   - gateway-internal/ — tailnet lane (tailscale-operator LB class).
 #
@@ -30,6 +31,7 @@ namespace: envoy-gateway-system
 
 resources:
   - namespace.yaml
+  - issuer.yaml
   - certificate.yaml
   - gateway-external
   - gateway-internal

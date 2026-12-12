@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tetragon
+  # privileged: the agent DaemonSet runs privileged with hostNetwork and
+  # hostPID and mounts /sys/fs/bpf and the host's /proc to load its eBPF
+  # programs. RKE2 enforces `baseline` on unlabelled namespaces, which would
+  # reject it.
+  labels:
+    pod-security.kubernetes.io/enforce: privileged

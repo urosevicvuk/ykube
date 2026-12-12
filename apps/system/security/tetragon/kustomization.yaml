@@ -1,0 +1,33 @@
+# Tetragon — eBPF runtime security observability (from the Cilium project).
+# Sees every process exec/exit in every pod with its full ancestry, pod and
+# workload, and with TracingPolicies, file access, network calls and syscalls,
+# optionally killing the process in-kernel.
+#
+# Events go to stdout of the `export-stdout` container, so Alloy ships them to
+# Loki like any other log: {namespace="tetragon", container="export-stdout"},
+# one JSON event per line. Metrics via ServiceMonitor.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tetragon
+
+resources:
+  - namespace.yaml
+
+helmCharts:
+  - name: tetragon
+    repo: https://helm.cilium.io
+    version: 1.8.0  # renovate: depName=cilium/tetragon
+    releaseName: tetragon
+    namespace: tetragon
+    valuesFile: values.yaml
+    includeCRDs: true
+
+# Stamp recommended k8s labels on every rendered resource.
+# Uses `labels:` (not deprecated `commonLabels:`) with includeSelectors=false so
+# selector matchLabels are untouched — required because Deployment selectors are
+# immutable post-creation.
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/part-of: system
+      app.kubernetes.io/managed-by: argocd

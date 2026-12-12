@@ -50,6 +50,11 @@ tasks:
     cmds:
       - bash {{.TASKFILE_DIR}}/scripts/06-vault-oidc.sh
 
+  vault:tenants:
+    desc: 07 — per-tenant Vault policy + role for each vault-<tenant> ClusterSecretStore
+    cmds:
+      - bash {{.TASKFILE_DIR}}/scripts/07-vault-tenants.sh
+
   vault:unseal:
     desc: Unseal every Vault replica (after node reboots)
     cmds:

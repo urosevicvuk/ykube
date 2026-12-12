@@ -4,8 +4,6 @@ namespace: cert-manager
 
 resources:
   - namespace.yaml
-  - cluster-issuers.yaml
-  - secrets.yaml
 
 helmCharts:
   - name: cert-manager

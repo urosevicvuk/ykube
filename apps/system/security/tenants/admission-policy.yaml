@@ -1,0 +1,46 @@
+# Services in tenant namespaces stay inside the cluster. Native admission
+# (ValidatingAdmissionPolicy, CEL in the API server), so no extra component;
+# it binds to tenant namespaces only and never touches our own apps.
+#
+# Each rule closes a way out of the namespace that a tenant's
+# `namespaceResourceWhitelist: *` would otherwise allow:
+#   - type LoadBalancer: takes an IP from the Cilium LAN pool (ARP-announced on
+#     the office LAN) or, with loadBalancerClass tailscale, a tailnet address.
+#   - type NodePort: a port on every host.
+#   - externalIPs: Cilium answers for them and L2-announces them, so a tenant
+#     could claim any LAN address.
+#   - tailscale.com/* annotations: `expose` puts the Service on our tailnet,
+#     `tailnet-fqdn`/`tailnet-ip` route the tenant's pods INTO it.
+# Tenants publish through HTTPRoutes on gateway-external/-internal instead.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: tenant-services
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["services"]
+  validations:
+    - expression: "object.spec.type in ['ClusterIP', 'ExternalName']"
+      message: "Services in tenant namespaces must be ClusterIP (or ExternalName). Publish through an HTTPRoute on gateway-external or gateway-internal."
+    - expression: "!has(object.spec.externalIPs) || size(object.spec.externalIPs) == 0"
+      message: "externalIPs are reserved for the platform."
+    - expression: "!has(object.metadata.annotations) || object.metadata.annotations.all(k, !k.startsWith('tailscale.com/'))"
+      message: "tailscale.com/* annotations are reserved for the platform (they expose a Service on, or route it into, the tailnet)."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: tenant-services
+spec:
+  policyName: tenant-services
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: ykube.dev/tenant
+          operator: Exists

@@ -2,7 +2,7 @@
 # internal (tailnet) lanes. Both Gateways live in envoy-gateway-system and
 # reference these Secrets by name; same-namespace = no ReferenceGrant needed.
 #
-# All issued via letsencrypt-prod (cert-manager) using Cloudflare DNS-01.
+# All issued by the namespaced Issuer letsencrypt-prod (issuer.yaml), Cloudflare DNS-01.
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -13,7 +13,7 @@ spec:
   secretName: wildcard-urosevicvuk-dev-tls
   issuerRef:
     name: letsencrypt-prod
-    kind: ClusterIssuer
+    kind: Issuer
   commonName: '*.urosevicvuk.dev'
   dnsNames:
     - urosevicvuk.dev
@@ -28,7 +28,7 @@ spec:
   secretName: wildcard-morel-rs-tls
   issuerRef:
     name: letsencrypt-prod
-    kind: ClusterIssuer
+    kind: Issuer
   commonName: '*.morel.rs'
   dnsNames:
     - morel.rs
@@ -43,7 +43,7 @@ spec:
   secretName: wildcard-raf-project-com-tls
   issuerRef:
     name: letsencrypt-prod
-    kind: ClusterIssuer
+    kind: Issuer
   commonName: '*.raf-project.com'
   dnsNames:
     - raf-project.com
@@ -58,7 +58,7 @@ spec:
   secretName: wildcard-ofnir-dev-tls
   issuerRef:
     name: letsencrypt-prod
-    kind: ClusterIssuer
+    kind: Issuer
   commonName: '*.ofnir.dev'
   dnsNames:
     - ofnir.dev

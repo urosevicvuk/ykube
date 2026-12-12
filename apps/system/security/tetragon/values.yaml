@@ -1,0 +1,26 @@
+# Tetragon values. Chart defaults otherwise, which already:
+#   - export PROCESS_EXEC/EXIT plus whatever TracingPolicies add (kprobes,
+#     tracepoints, LSM) as JSON to the export-stdout container,
+#   - drop kubelet health-check execs and everything from the host itself and
+#     kube-system/cilium (exportDenyList), which keeps the Loki volume sane.
+#
+# No TracingPolicies yet: start by looking at the exec stream in Grafana
+# ({namespace="tetragon", container="export-stdout"} | json), then add
+# policies (TracingPolicy CRs, cluster-wide, or TracingPolicyNamespaced) as
+# their own files here.
+
+tetragon:
+  prometheus:
+    serviceMonitor:
+      enabled: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+tetragonOperator:
+  prometheus:
+    serviceMonitor:
+      enabled: true

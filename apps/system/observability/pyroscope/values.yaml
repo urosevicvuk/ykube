@@ -8,9 +8,9 @@
 # S3 lands for the long-term store.
 #
 # How profiles get to Pyroscope:
-#   1. The Grafana Alloy DaemonSet can scrape eBPF profiles cluster-wide
-#      (per-pod, automatic) when you add a `pyroscope.scrape` block to its
-#      config. Wire later — for now, only first-party apps that push.
+#   1. The Grafana Alloy DaemonSet profiles every container with eBPF
+#      (`pyroscope.ebpf` in apps/system/observability/alloy/values.yaml),
+#      automatically, as service_name=<namespace>/<container>.
 #   2. Apps push themselves via the Pyroscope SDK (Go: `pyroscope-go`,
 #      Python: `pyroscope-io`, etc.) to http://pyroscope.pyroscope:4040.
 
@@ -39,8 +39,7 @@ pyroscope:
 
 # Disable Alloy auto-deployment from the pyroscope chart — we already run
 # Alloy as the cluster-wide collection agent (apps/system/observability/
-# alloy/). Add the eBPF profile-scrape block to that values.yaml when
-# ready to feed profiles in.
+# alloy/). Its eBPF profiler lives there.
 alloy:
   enabled: false
 

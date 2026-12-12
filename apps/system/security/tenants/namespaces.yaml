@@ -1,0 +1,36 @@
+# Tenant namespaces. The tenant's AppProject can't create or change Namespace
+# objects, so these labels are the platform's word, not the tenant's:
+#
+#   ykube.dev/tenant          which tenant owns it. Drives the Gateway listeners,
+#                             the tenant's ClusterSecretStore and the Service
+#                             admission policy.
+#   pod-security.*            baseline enforced (the cluster default, written
+#                             out so it can't be overridden), restricted audited
+#                             and warned.
+#
+# Prune=false,Delete=false: removing a namespace from this file, or deleting
+# this Application, never deletes a tenant's namespace (and its databases).
+# Delete one by hand once the tenant's data is gone.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: morel-system
+  labels:
+    ykube.dev/tenant: morel
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: morel-website
+  labels:
+    ykube.dev/tenant: morel
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false

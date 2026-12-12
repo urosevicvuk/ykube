@@ -31,6 +31,6 @@ spec:
           prune: true
           selfHeal: true
         syncOptions:
-          # Apps own their Namespace resource.
+          # Namespaces are NOT created here: apps/system/security/tenants/ owns them.
           - ServerSideApply=true
           - PruneLast=true

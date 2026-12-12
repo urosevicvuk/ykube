@@ -1,0 +1,79 @@
+# Let's Encrypt issuers for the wildcard certs (certificate.yaml), via
+# Cloudflare DNS-01.
+#
+# Namespaced Issuers, not ClusterIssuers: every certificate this cluster
+# serves lives here in envoy-gateway-system, and a ClusterIssuer can be used
+# from ANY namespace, so a tenant could have issued itself a valid cert for
+# e.g. vault.urosevicvuk.dev with our Cloudflare token. Nothing outside this
+# namespace can reference these.
+#
+# Staging is for testing changes without hitting Let's Encrypt rate limits.
+# Wave -5: after the token (-10), before the Certificates (0).
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: letsencrypt-staging
+  namespace: envoy-gateway-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  acme:
+    email: vuk23urosevic@gmail.com
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-staging-account-key
+    solvers:
+      - dns01:
+          cloudflare:
+            apiTokenSecretRef:
+              name: cloudflare-api-token
+              key: api-token
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: letsencrypt-prod
+  namespace: envoy-gateway-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  acme:
+    email: vuk23urosevic@gmail.com
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-prod-account-key
+    solvers:
+      - dns01:
+          cloudflare:
+            apiTokenSecretRef:
+              name: cloudflare-api-token
+              key: api-token
+---
+# Cloudflare API token for the DNS-01 challenges (Zone:Read + DNS:Edit on the
+# four zones). Vault path unchanged from when it lived in cert-manager's
+# namespace; kept separate from external-dns's token so either can rotate alone.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: cloudflare-api-token
+  namespace: envoy-gateway-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: cloudflare-api-token
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: api-token
+      remoteRef:
+        key: cert-manager/cloudflare-api-token
+        property: api-token
+        conversionStrategy: Default
+        decodingStrategy: None
+        metadataPolicy: None
+        nullBytePolicy: Ignore

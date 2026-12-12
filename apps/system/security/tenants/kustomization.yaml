@@ -1,0 +1,44 @@
+# Tenant boundary: everything that decides what a tenant (an AppProject whose
+# manifests we don't write, e.g. morel from morelrs/infra) is allowed to do.
+#
+#   namespaces.yaml        every tenant namespace, owned HERE, not by the tenant:
+#                          the `ykube.dev/tenant` label and the Pod Security
+#                          level are ours, so a tenant can't relabel its own
+#                          namespace `privileged` and get root on a node.
+#   secret-stores.yaml     one ClusterSecretStore per tenant, reading only
+#                          kv/<tenant>/* in Vault (vault-backend refuses tenant
+#                          namespaces, see external-secrets/cluster-secret-store.yaml).
+#   admission-policy.yaml  Services in tenant namespaces stay ClusterIP: no
+#                          LoadBalancer/NodePort/externalIPs (LAN IPs via L2
+#                          announcements) and no tailscale.com/* annotations
+#                          (tailnet ingress/egress).
+#
+# The rest of the boundary lives where it's enforced:
+#   projects/<tenant>.yaml   no cluster-scoped kinds (not even Namespace), and a
+#                            blacklist of namespaced kinds that reach past the
+#                            namespace (Gateway, Ingress, quotas, Cilium LRP/CEC).
+#   envoy/gateway-*/gateway.yaml  listeners admit routes by `ykube.dev/tenant`:
+#                            our domains reject tenant routes, a tenant's domain
+#                            admits only that tenant.
+#   envoy/issuer.yaml        the ACME issuer is namespaced, so nobody else can
+#                            mint certificates for our zones.
+#
+# Onboarding a tenant or a new tenant app dir = add its namespace below (and,
+# for a new tenant, a store + `task -d seed/rke2 vault:tenants`). Until the
+# namespace exists, the tenant's Application fails to sync, by design.
+#
+# No top-level `namespace:`: these resources span several namespaces and
+# include cluster-scoped kinds.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespaces.yaml
+  - secret-stores.yaml
+  - admission-policy.yaml
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/part-of: system
+      app.kubernetes.io/managed-by: argocd

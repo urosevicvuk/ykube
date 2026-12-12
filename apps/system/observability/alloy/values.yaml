@@ -1,14 +1,16 @@
 # Grafana Alloy as a DaemonSet — pod-log scrape + Kubernetes events → Loki,
-# plus OTLP receiver → Tempo for traces emitted by app pkg/otelinit
-# (and by Faro from the browser).
+# OTLP receiver → Tempo for traces emitted by app pkg/otelinit (and by Faro
+# from the browser), and eBPF CPU profiling of every container → Pyroscope.
 # Replaces legacy Promtail (deprecated in Loki 3.x).
 #
-# PSS on the namespace is `privileged` because Alloy needs hostPath access to
-# /var/log/pods. This is the standard pattern — Alloy is system infra, not a
-# tenant workload.
+# PSS on the namespace is `privileged` for the eBPF profiler (hostPID +
+# privileged, see alloy.securityContext). Logs need neither: they are read
+# through the API server, not from /var/log/pods.
 
 controller:
   type: daemonset
+  # pyroscope.ebpf has to see every process on the host to profile it.
+  hostPID: true
 
 alloy:
   configMap:
@@ -147,12 +149,83 @@ alloy:
         }
       }
 
+      // === eBPF CPU profiling → Pyroscope ===
+      // Every container on this node, sampled from the kernel (no SDK, no
+      // restarts): flamegraphs per namespace/pod/container in Grafana's
+      // Pyroscope datasource. Needs hostPID + privileged (controller and
+      // securityContext below). Only this node's pods: HOSTNAME is the node
+      // name (the chart sets it from spec.nodeName), so the three DaemonSet
+      // pods split the work instead of each profiling everything.
+      discovery.kubernetes "local_pods" {
+        role = "pod"
+        selectors {
+          role  = "pod"
+          field = "spec.nodeName=" + sys.env("HOSTNAME")
+        }
+      }
+
+      discovery.relabel "local_pods" {
+        targets = discovery.kubernetes.local_pods.targets
+
+        rule {
+          source_labels = ["__meta_kubernetes_pod_phase"]
+          regex         = "Succeeded|Failed|Completed"
+          action        = "drop"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_node_name"]
+          target_label  = "node"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        // Pyroscope groups by service_name: namespace/container.
+        rule {
+          source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_container_name"]
+          separator     = "/"
+          target_label  = "service_name"
+        }
+      }
+
+      pyroscope.ebpf "default" {
+        targets    = discovery.relabel.local_pods.output
+        forward_to = [pyroscope.write.default.receiver]
+      }
+
+      pyroscope.write "default" {
+        endpoint {
+          url = "http://pyroscope.pyroscope:4040"
+        }
+        external_labels = {
+          cluster = "firelink",
+        }
+      }
+
+  # pyroscope.ebpf loads eBPF programs and reads other processes' memory maps
+  # and symbols through /proc: root + privileged (plus hostPID on the
+  # controller). This, not log collection, is why the namespace is privileged;
+  # the log pipeline reads through the API server and needs neither.
+  securityContext:
+    privileged: true
+    runAsUser: 0
+    runAsGroup: 0
+
   resources:
     requests:
       cpu: 100m
       memory: 256Mi
     limits:
-      memory: 512Mi
+      # Up from 512Mi: the profiler keeps symbol tables for every profiled binary.
+      memory: 1Gi
 
   # Expose the OTLP receiver ports on the Alloy Service so app pods
   # can dial alloy.alloy.svc:4317. By default the chart only exposes
@@ -166,12 +239,6 @@ alloy:
       port: 4318
       targetPort: 4318
       protocol: TCP
-
-# Run as root because /var/log/pods is owned by root on most distros (including
-# k3s on NixOS). The privileged PSS on the alloy namespace allows it.
-alloy.securityContext: |
-  runAsUser: 0
-  runAsGroup: 0
 
 serviceMonitor:
   enabled: true

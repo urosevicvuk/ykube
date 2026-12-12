@@ -1,11 +1,14 @@
+# Argo CD UI + API (and the `argocd` CLI): tailnet only.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: argocd
   namespace: argocd
+  annotations:
+    external-dns.kubernetes.io/cloudflare-proxied: "false"
 spec:
   parentRefs:
-    - name: gateway-external
+    - name: gateway-internal
       namespace: envoy-gateway-system
       group: gateway.networking.k8s.io
       kind: Gateway
@@ -16,6 +19,40 @@ spec:
         - path:
             type: PathPrefix
             value: /
+      backendRefs:
+        - name: argocd-server
+          port: 80
+          group: ""
+          kind: Service
+          weight: 1
+---
+# GitHub push webhook: the one public piece of Argo CD. Its own hostname
+# because one name can't resolve both to the tunnel (public) and to the
+# tailnet (internal). Only `POST /api/webhook` is routed; everything else on
+# this host is a 404 at the Gateway. argocd-server checks the
+# X-Hub-Signature-256 against webhook.github.secret (root/argocd-webhook-secret.yaml).
+#
+# GitHub webhook payload URL, for ykube and morelrs/infra:
+#   https://argocd-webhook.urosevicvuk.dev/api/webhook
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: argocd-webhook
+  namespace: argocd
+spec:
+  parentRefs:
+    - name: gateway-external
+      namespace: envoy-gateway-system
+      group: gateway.networking.k8s.io
+      kind: Gateway
+  hostnames:
+    - argocd-webhook.urosevicvuk.dev
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /api/webhook
+          method: POST
       backendRefs:
         - name: argocd-server
           port: 80

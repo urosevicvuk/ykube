@@ -29,7 +29,8 @@ spec:
   # One listener per zone+pattern, matching the gateway-external split: each
   # SNI matcher gets its own listener so Envoy doesn't NACK on xDS for
   # duplicate filter chains. Both the wildcard and apex are listed so e.g.
-  # `ofnir.dev` and `docs.ofnir.dev` both attach.
+  # `ofnir.dev` and `docs.ofnir.dev` both attach. Route admission by
+  # `ykube.dev/tenant`, same rules as gateway-external (see the note there).
   listeners:
     - name: https-urosevicvuk
       protocol: HTTPS
@@ -43,7 +44,11 @@ spec:
             group: ""
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: ykube.dev/tenant
+                operator: DoesNotExist
     - name: https-ofnir
       protocol: HTTPS
       port: 443
@@ -56,7 +61,10 @@ spec:
             group: ""
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              ykube.dev/tenant: ofnir
     - name: https-ofnir-apex
       protocol: HTTPS
       port: 443
@@ -69,7 +77,10 @@ spec:
             group: ""
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              ykube.dev/tenant: ofnir
     # morel.rs on the INTERNAL gateway (2026-09-22): morel-system is an office-
     # internal app and stays tailnet-only while it's being brought up. Without
     # these listeners an HTTPRoute for `system.morel.rs` cannot attach here at
@@ -92,7 +103,10 @@ spec:
             group: ""
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              ykube.dev/tenant: morel
     - name: https-morel-apex
       protocol: HTTPS
       port: 443
@@ -105,4 +119,7 @@ spec:
             group: ""
       allowedRoutes:
         namespaces:
-          from: All
+          from: Selector
+          selector:
+            matchLabels:
+              ykube.dev/tenant: morel
