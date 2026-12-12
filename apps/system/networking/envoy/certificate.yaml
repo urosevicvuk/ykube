@@ -27,6 +27,11 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: wildcard-morel-rs
+  annotations:
+    # Handover to charts/tenant (the morel migration): when this file stops
+    # rendering it, keep the object so tenant-morel adopts it by name, instead of
+    # this app deleting it first.
+    argocd.argoproj.io/sync-options: Prune=false
   namespace: envoy-gateway-system
 spec:
   secretName: wildcard-morel-rs-tls

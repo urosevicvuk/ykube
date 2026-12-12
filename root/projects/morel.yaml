@@ -7,6 +7,10 @@ metadata:
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
+    # Handover to charts/tenant (the morel migration): when this file stops
+    # rendering it, keep the object so tenant-morel adopts it by name, instead of
+    # this app deleting it first.
+    argocd.argoproj.io/sync-options: Prune=false
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:

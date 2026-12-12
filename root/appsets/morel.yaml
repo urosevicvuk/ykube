@@ -7,6 +7,12 @@ metadata:
     # After root/morel-infra-repo.yaml (wave 1): the git generator needs the
     # private repo's credentials before it can list anything.
     argocd.argoproj.io/sync-wave: "2"
+    # Handover to charts/tenant (the morel migration): when this file stops
+    # rendering it, keep the object so tenant-morel adopts it by name, instead of
+    # this app deleting it first.
+    argocd.argoproj.io/sync-options: Prune=false
+    # Above all for this one: deleting it would take morel's Applications, and
+    # with their resources-finalizer, morel's running workloads, with it.
 spec:
   # Removing an app dir (or this AppSet) deletes the Application but leaves
   # everything it deployed running: no resources-finalizer on the generated
