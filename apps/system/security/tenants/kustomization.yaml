@@ -6,7 +6,7 @@
 #                          level are ours, so a tenant can't relabel its own
 #                          namespace `privileged` and get root on a node.
 #   secret-stores.yaml     one ClusterSecretStore per tenant, reading only
-#                          kv/<tenant>/* in Vault (vault-backend refuses tenant
+#                          tenants/<tenant>/* in Vault (vault-backend refuses tenant
 #                          namespaces, see external-secrets/cluster-secret-store.yaml).
 #   admission-policy.yaml  the API-side rules, which hold even for a tenant pod
 #                          with RBAC in its namespace (Argo isn't in that path):

@@ -9,9 +9,9 @@
 #       username=morel-argocd \
 #       password=<fine-grained PAT, Contents: read on morelrs/infra>
 #
-# Under argocd/, not morel/: everything under kv/morel/ is readable by the
-# morel tenant itself (vault-morel store, apps/system/security/tenants/), and
-# this is a platform credential.
+# A platform credential, so in the platform's kv/ mount, which tenants can't
+# read (their secrets are in the separate tenants/ mount, see
+# apps/system/security/tenants/secret-stores.yaml).
 #
 # The `argocd.argoproj.io/secret-type: repository` label is what makes ArgoCD
 # pick a Secret up as repo credentials — without it this is an inert Secret and

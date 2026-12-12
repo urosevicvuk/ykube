@@ -238,7 +238,7 @@ A tenant's databases live in its own repo, so its backups do too, but the
 bucket and credentials are the platform's to hand out:
 
 1. Create a bucket `ykube-tenant-<tenant>` and a token scoped to it.
-2. `vault kv put kv/<tenant>/backup/r2 access-key-id=... secret-access-key=...`
+2. `vault kv put tenants/<tenant>/backup/r2 access-key-id=... secret-access-key=...`
    (under the tenant's prefix, readable through its `vault-<tenant>` store).
 3. In the tenant repo: an ExternalSecret from `vault-<tenant>`, an ObjectStore
    pointing at the tenant's bucket, the `plugins:` block on its Cluster and a
