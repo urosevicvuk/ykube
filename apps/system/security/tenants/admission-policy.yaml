@@ -4,7 +4,7 @@
 # tenant namespaces only and never touch our own apps.
 #
 # Why admission and not just the AppProject: the AppProject
-# (projects/tenant-boundary.yaml) only filters what Argo CD applies from the
+# (root/projects/tenant-boundary.yaml) only filters what Argo CD applies from the
 # tenant's repo. A tenant pod whose ServiceAccount was given RBAC in its own
 # namespace (an operator, a CI runner) talks to the API directly, and Argo is
 # not in that path. These policies hold whoever asks.
@@ -56,7 +56,7 @@ spec:
 ---
 # --- 2. Reserved kinds ------------------------------------------------------
 # The kinds the tenant AppProject blacklists because they reach past the
-# namespace (reasons next to each in projects/tenant-boundary.yaml), held at
+# namespace (reasons next to each in root/projects/tenant-boundary.yaml), held at
 # the API too. Written in a tenant namespace only by:
 #   - Argo CD's application controller: our tenants app will set
 #     ResourceQuotas/LimitRanges here; a TENANT Application asking for one of
@@ -112,7 +112,7 @@ spec:
         request.userInfo.username == 'system:kube-controller-manager' ||
         request.userInfo.username.startsWith('system:serviceaccount:kube-system:') ||
         (has(request.userInfo.groups) && 'system:masters' in request.userInfo.groups)
-      messageExpression: "'In tenant namespaces, ' + request.resource.resource + ' are reserved for the platform (see projects/tenant-boundary.yaml).'"
+      messageExpression: "'In tenant namespaces, ' + request.resource.resource + ' are reserved for the platform (see root/projects/tenant-boundary.yaml).'"
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -164,7 +164,7 @@ spec:
           operator: Exists
 ---
 # --- 4. Tenant AppProjects stay bounded -------------------------------------
-# Whatever renders a tenant's AppProject (charts/tenant, or projects/morel.yaml
+# Whatever renders a tenant's AppProject (blueprints/charts/tenant, or root/projects/morel.yaml
 # until morel moves into the chart), the API server checks the result, so a
 # template bug or a hand edit can't widen a tenant:
 #   - no cluster-scoped kinds,

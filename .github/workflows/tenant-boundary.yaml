@@ -1,21 +1,18 @@
 # Proves the tenant boundary on a real (throwaway, kind) API server whenever
 # something it depends on changes: the tenant chart, a tenant file, the
-# guardrails (admission policies, deployer role), or the projects/appsets.
+# guardrails (admission policies, deployer role), or root/ (projects, appsets).
 # The manifests job only proves things render; this one proves that what
 # renders is accepted, and that a tenant can't get out. See
-# tests/tenant-boundary/run.sh for the cases.
+# blueprints/charts/tenant/tests/run.sh for the cases.
 name: tenant-boundary
 
 on:
   pull_request:
     paths:
-      - "charts/tenant/**"
+      - "blueprints/charts/tenant/**"
       - "tenants/**"
       - "apps/system/security/tenants/**"
-      - "projects/**"
-      - "appsets/**"
       - "root/**"
-      - "tests/tenant-boundary/**"
       - ".github/workflows/tenant-boundary.yaml"
 
 permissions:
@@ -56,9 +53,9 @@ jobs:
       - name: Lint the tenant chart against every tenant
         run: |
           set -euo pipefail
-          for t in tenants/*.yaml tests/tenant-boundary/acme.yaml; do
-            helm lint --strict charts/tenant -f "$t"
+          for t in tenants/*/tenant.yaml blueprints/charts/tenant/tests/acme.yaml; do
+            helm lint --strict blueprints/charts/tenant -f "$t"
           done
 
       - name: Run the boundary tests
-        run: tests/tenant-boundary/run.sh
+        run: blueprints/charts/tenant/tests/run.sh

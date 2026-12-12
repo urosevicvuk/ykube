@@ -1,7 +1,7 @@
 # Tenant guardrails: the cluster-wide half of the tenant boundary, the same for
 # every tenant. A tenant's own envelope (namespaces, AppProject, ApplicationSet,
-# deployer, secret store, domains) is charts/tenant + tenants/<name>.yaml; see
-# docs/tenants.md for the whole picture.
+# deployer, secret store, domains) is blueprints/charts/tenant + tenants/<name>/tenant.yaml; see
+# tenants/README.md for the whole picture.
 #
 #   admission-policy.yaml  the API-side rules, enforced inside the API server
 #                          for every request in a tenant namespace, whoever
@@ -19,11 +19,11 @@
 #                          namespace (sync impersonation), so Kubernetes RBAC
 #                          refuses everything else.
 #
-#   LEGACY, morel only, until morel moves into charts/tenant:
+#   LEGACY, morel only, until morel moves into blueprints/charts/tenant:
 #   namespaces.yaml        morel's namespaces and labels
 #   secret-stores.yaml     the vault-morel store
 #
-# Tested on a real API server: tests/tenant-boundary/run.sh (CI on every PR).
+# Tested on a real API server: blueprints/charts/tenant/tests/run.sh (CI on every PR).
 #
 # No top-level `namespace:`: these resources span several namespaces and
 # include cluster-scoped kinds.

@@ -1,7 +1,7 @@
 # Barman Cloud plugin. Chart defaults otherwise (restricted security context,
 # its own self-signed Issuer + client/server certificates for the mTLS link
 # to the operator). The per-cluster sidecars it injects are sized in each
-# ObjectStore (components/cnpg-backup-r2/objectstore.yaml).
+# ObjectStore (blueprints/components/cnpg-backup-r2/objectstore.yaml).
 resources:
   requests:
     cpu: 10m

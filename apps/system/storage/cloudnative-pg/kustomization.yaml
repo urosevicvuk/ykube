@@ -19,7 +19,7 @@ helmCharts:
   # (R2), replacing the operator's deprecated in-tree barmanObjectStore. Must
   # run in the operator's namespace, where the operator discovers it. Talks to
   # the operator over mTLS with certificates from its own self-signed Issuer
-  # (cert-manager). Clusters opt in through components/cnpg-backup-r2.
+  # (cert-manager). Clusters opt in through blueprints/components/cnpg-backup-r2.
   - name: plugin-barman-cloud
     repo: https://cloudnative-pg.io/charts/
     version: 0.9.0  # renovate: depName=cloudnative-pg/plugin-barman-cloud

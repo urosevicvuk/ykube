@@ -12,7 +12,7 @@
 # and reference the cert Secrets by name (no cross-ns refs, no ReferenceGrant).
 #
 # Gateway API + Envoy Gateway CRDs are NOT managed here (this chart doesn't
-# ship them anymore). The bootstrap installs them — seed/rke2 stage 01
+# ship them anymore). The bootstrap installs them — bootstrap stage 01
 # (scripts/01-crds.sh) — from Envoy's gateway-crds-helm chart at the SAME
 # version as gateway-helm below (it reads this file), experimental channel,
 # via `kubectl apply --server-side`.

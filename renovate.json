@@ -55,7 +55,7 @@
   ],
   "packageRules": [
     {
-      "description": "apps/archive/** is not deployed. The AppSet generators only scan apps/system/*/* and apps/homelab/* (see appsets/), so nothing under archive/ ever reaches the cluster. Renovate was opening PRs for ~6 dead apps.",
+      "description": "apps/archive/** is not deployed. The AppSet generators only scan apps/system/*/* and apps/homelab/* (see root/appsets/), so nothing under archive/ ever reaches the cluster. Renovate was opening PRs for ~6 dead apps.",
       "matchFileNames": [
         "apps/archive/**"
       ],
@@ -192,7 +192,7 @@
     },
     {
       "matchFileNames": [
-        "apps/eko-servis/**"
+        "tenants/eko-servis/**"
       ],
       "addLabels": [
         "eko-servis"
@@ -200,7 +200,7 @@
     },
     {
       "matchFileNames": [
-        "apps/ofnir/**"
+        "tenants/ofnir/**"
       ],
       "addLabels": [
         "ofnir"
@@ -208,7 +208,7 @@
     },
     {
       "matchFileNames": [
-        "apps/raf/**"
+        "tenants/raf/**"
       ],
       "addLabels": [
         "raf"

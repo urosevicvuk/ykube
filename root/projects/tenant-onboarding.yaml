@@ -1,0 +1,47 @@
+# The project of the tenant envelopes: the `tenant-<name>` Applications the
+# `tenants` ApplicationSet renders from blueprints/charts/tenant + tenants/<name>/tenant.yaml.
+#
+# Least privilege for the onboarding machinery itself: only the kinds the
+# chart renders (extraManifests included), so a template mistake can't create
+# a ClusterRoleBinding or a Deployment. It does create AppProjects, so in
+# effect it is as powerful as the tenant projects it mints; that's fine
+# because its only inputs (the chart and tenants/*) live in this repository,
+# and the `tenant-appprojects` admission policy checks every project it
+# produces.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: tenant-onboarding
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: Tenant envelopes (blueprints/charts/tenant, one Application per tenants/*/tenant.yaml).
+  sourceRepos:
+    - https://github.com/urosevicvuk/ykube
+  # Tenant namespaces, argocd (projects, appsets, repo credentials),
+  # envoy-gateway-system (listeners, certificates), external-secrets (store
+  # ServiceAccounts).
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: '*'
+  # Needs the controller's power: it creates Namespaces and AppProjects.
+  destinationServiceAccounts:
+    - server: https://kubernetes.default.svc
+      namespace: '*'
+      defaultServiceAccount: argocd:argocd-application-controller
+  clusterResourceWhitelist:
+    - {group: '', kind: Namespace}
+    - {group: external-secrets.io, kind: ClusterSecretStore}
+  namespaceResourceWhitelist:
+    - {group: '', kind: ServiceAccount}
+    - {group: '', kind: ResourceQuota}
+    - {group: '', kind: LimitRange}
+    - {group: rbac.authorization.k8s.io, kind: RoleBinding}
+    - {group: argoproj.io, kind: AppProject}
+    - {group: argoproj.io, kind: ApplicationSet}
+    - {group: external-secrets.io, kind: ExternalSecret}
+    - {group: cert-manager.io, kind: Certificate}
+    - {group: gateway.networking.k8s.io, kind: ListenerSet}

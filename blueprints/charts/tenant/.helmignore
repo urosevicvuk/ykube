@@ -1,0 +1,3 @@
+# Not part of the rendered chart: the boundary tests (tests/run.sh) render it
+# themselves against a kind cluster.
+tests/

@@ -27,7 +27,7 @@ metadata:
 spec:
   gatewayClassName: eg-internal
   # Tenant zones attach as ListenerSets `<tenant>-<gateway>`, rendered by each
-  # tenant's envelope (charts/tenant/templates/domains.yaml) into this
+  # tenant's envelope (blueprints/charts/tenant/templates/domains.yaml) into this
   # namespace. Same namespace only: tenants can't create ListenerSets at all
   # (AppProject boundary + tenant-reserved-kinds), and nothing outside this
   # namespace can add listeners to the shared Gateway.

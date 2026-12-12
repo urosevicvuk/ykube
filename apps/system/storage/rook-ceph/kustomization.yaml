@@ -6,7 +6,7 @@
 # consuming apps request their own units from it — a PVC for block, an
 # ObjectBucketClaim for a bucket.
 #
-# Topology this assumes (seed/rke2/PLAN.md): 3 bare-metal NixOS hosts, each
+# Topology this assumes (bootstrap/PLAN.md): 3 bare-metal NixOS hosts, each
 # one Kubernetes node owning its own data disks (raw: ServeRAID in JBOD mode,
 # Smart Array in HBA mode). Every node is labelled
 # topology.kubernetes.io/zone=<host> by RKE2 (ynix rke2.nix), which spreads the

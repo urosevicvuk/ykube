@@ -18,10 +18,7 @@ on:
     paths:
       - "apps/**"
       - "root/**"
-      - "projects/**"
-      - "appsets/**"
-      - "components/**"
-      - "charts/**"
+      - "blueprints/**"
       - "tenants/**"
       - ".github/workflows/manifests.yaml"
 
@@ -75,24 +72,22 @@ jobs:
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
 
           # Map each changed file to the units ArgoCD renders:
-          #   apps/**, root/**   the nearest ancestor dir holding a
-          #                      kustomization.yaml (apps/archive/** skipped:
-          #                      no AppSet generator points at it).
-          #   projects/**, appsets/**  root (it includes them).
-          #   components/<name>/**     every app whose kustomization uses that
-          #                      component (a Component can't be built alone).
-          #   tenants/<name>.yaml      that tenant's envelope (helm, charts/tenant).
-          #   charts/tenant/**         every tenant's envelope.
-          git diff --name-only "$BASE" HEAD -- apps root projects appsets components charts tenants | while read -r f; do
+          #   apps/**, root/**, tenants/*/apps/**   the nearest ancestor dir
+          #                      holding a kustomization.yaml (apps/archive/**
+          #                      skipped: no AppSet generator points at it).
+          #   tenants/<name>/tenant.yaml   that tenant's envelope (helm,
+          #                      blueprints/charts/tenant).
+          #   blueprints/charts/tenant/**  every tenant's envelope.
+          #   blueprints/components/<name>/**  every kustomization that uses
+          #                      that component (a Component can't be built alone).
+          git diff --name-only "$BASE" HEAD -- apps root blueprints tenants | while read -r f; do
             case "$f" in
               apps/archive/*) continue ;;
-              projects/*|appsets/*) echo root; continue ;;
-              tenants/*.yaml) echo "$f"; continue ;;
-              charts/tenant/*) ls tenants/*.yaml; continue ;;
-              charts/*|tenants/*) continue ;;
-              components/*)
-                c="$(echo "$f" | cut -d/ -f2)"
-                grep -rlE --include=kustomization.yaml "components/${c}\$" apps root \
+              tenants/*/tenant.yaml) echo "$f"; continue ;;
+              blueprints/charts/tenant/*) ls tenants/*/tenant.yaml; continue ;;
+              blueprints/components/*)
+                c="$(echo "$f" | cut -d/ -f3)"
+                grep -rlE --include=kustomization.yaml "blueprints/components/${c}\$" apps root tenants \
                   | xargs -r -n1 dirname
                 continue ;;
             esac
@@ -117,13 +112,13 @@ jobs:
 
           # Render one unit from a checkout ($1 = "." or the base worktree)
           # exactly as Argo CD does: a tenant file through the tenant chart
-          # (appsets/tenants.yaml: release = the tenant's name, the file as
+          # (root/appsets/tenants.yaml: release = the tenant's name, the file as
           # values, so values.schema.json is enforced), anything else with
           # kustomize.
           render() {
             case "$2" in
-              tenants/*.yaml)
-                helm template "$(yq '.name' "$1/$2")" "$1/charts/tenant" -f "$1/$2" ;;
+              tenants/*/tenant.yaml)
+                helm template "$(yq '.name' "$1/$2")" "$1/blueprints/charts/tenant" -f "$1/$2" ;;
               *)
                 kustomize build $KUSTOMIZE_FLAGS "$1/$2" ;;
             esac
@@ -136,7 +131,7 @@ jobs:
             name="$(echo "$app" | tr '/' '_')"
 
             if [ ! -e "$app" ]; then
-              # Removed in this PR (a deleted tenants/*.yaml): empty "after",
+              # Removed in this PR (a deleted tenants/*/tenant.yaml): empty "after",
               # so the diff shows everything that goes away.
               : > "/tmp/out/$name.head"
             elif ! render . "$app" > "/tmp/out/$name.head" 2>"/tmp/out/$name.err"; then

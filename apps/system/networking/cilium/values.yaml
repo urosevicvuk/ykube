@@ -1,9 +1,9 @@
 # Cilium values for RKE2 on bare-metal NixOS: 3 nodes (kiln1-3), each a
 # control plane + etcd + worker. Hosts are declared in ynix
-# (modules/features/kiln/); see seed/rke2/PLAN.md.
+# (modules/features/kiln/); see bootstrap/PLAN.md.
 #
 # RKE2 prerequisites (ynix modules/features/kiln/rke2.nix):
-#   cni: none                  # we install Cilium ourselves (seed/rke2 stage 02)
+#   cni: none                  # we install Cilium ourselves (bootstrap stage 02)
 #   disable-kube-proxy: true   # Cilium replaces kube-proxy
 #   cluster-cidr: 10.244.0.0/16  (= ipv4NativeRoutingCIDR below)
 #

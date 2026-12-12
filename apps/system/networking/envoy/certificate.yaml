@@ -4,9 +4,9 @@
 #
 # All issued by the namespaced Issuer letsencrypt-prod (issuer.yaml), Cloudflare DNS-01.
 #
-# Only the platform's zone and morel.rs (until morel moves into charts/tenant)
+# Only the platform's zone and morel.rs (until morel moves into blueprints/charts/tenant)
 # are here. Tenant zones get their certificate from their envelope
-# (charts/tenant/templates/domains.yaml), in this namespace, from the same Issuer.
+# (blueprints/charts/tenant/templates/domains.yaml), in this namespace, from the same Issuer.
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate

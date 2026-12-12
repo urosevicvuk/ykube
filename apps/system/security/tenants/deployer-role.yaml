@@ -1,6 +1,6 @@
 # What a tenant's apps may consist of: the permissions of each tenant
 # namespace's `deployer` ServiceAccount, which Argo CD impersonates for every
-# sync and prune of the tenant's Applications (charts/tenant/templates/
+# sync and prune of the tenant's Applications (blueprints/charts/tenant/templates/
 # deployer.yaml binds this role in that namespace only).
 #
 # An ALLOW-list. Anything not here (cluster-scoped kinds, other namespaces,

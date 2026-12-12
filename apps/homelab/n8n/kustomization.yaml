@@ -11,7 +11,7 @@ resources:
 
 # Postgres backups to R2: WAL archiving + daily base backup (see the component).
 components:
-  - ../../../components/cnpg-backup-r2
+  - ../../../blueprints/components/cnpg-backup-r2
 
 # Stamp recommended k8s labels on every rendered resource.
 # Uses `labels:` (not deprecated `commonLabels:`) with includeSelectors=false so

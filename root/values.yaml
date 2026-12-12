@@ -111,7 +111,7 @@ configs:
     # controller. Platform projects map to the controller itself (no change
     # for them); tenant projects map to their namespaces' `deployer`, so
     # Kubernetes RBAC bounds what a tenant's repo can create. See
-    # projects/default.yaml and docs/tenants.md.
+    # root/projects/default.yaml and tenants/README.md.
     application.sync.impersonation.enabled: "true"
 
     # Login with authentik (apps/system/security/authentik/blueprints.yaml).

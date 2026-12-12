@@ -2,17 +2,17 @@
 #
 # A snapshot is the whole Vault (every secret, policy, auth method), still
 # encrypted by Vault's barrier: restoring it needs the unseal keys from
-# seed/rke2/secrets/vault-init.json (Bitwarden). Without them the snapshot is
+# bootstrap/secrets/vault-init.json (Bitwarden). Without them the snapshot is
 # useless to an attacker and to you alike.
 #
 #   1. init container `snapshot` (Vault CLI) logs in with this Job's
 #      ServiceAccount through the Kubernetes auth role `vault-snapshot` (policy:
 #      read sys/storage/raft/snapshot, nothing else; written by
-#      `task -d seed/rke2 vault:snapshots`) and saves the snapshot from the
+#      `task -d bootstrap vault:snapshots`) and saves the snapshot from the
 #      active replica into an emptyDir.
 #   2. container `upload` (rclone) copies it to R2.
 #
-# Retention is an R2 lifecycle rule on the bucket (docs/backups.md), not here.
+# Retention is an R2 lifecycle rule on the bucket (bootstrap/BACKUPS.md), not here.
 # A failed run fires KubeJobFailed; VaultSnapshotMissing fires when there has
 # been no successful run for 26 h (kube-prometheus-stack platform-alerts.yaml).
 #

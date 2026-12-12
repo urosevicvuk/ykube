@@ -1,7 +1,0 @@
-# Eko Servis. No domain wired up yet.
-# Workloads: apps/eko-servis/<app>/ in this repo, into the `eko-servis` namespace.
-name: eko-servis
-description: Eko Servis (no domain yet)
-repo:
-  url: https://github.com/urosevicvuk/ykube
-  path: apps/eko-servis

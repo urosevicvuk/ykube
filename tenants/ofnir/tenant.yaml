@@ -1,0 +1,9 @@
+# ofnir.dev. Workloads: tenants/ofnir/apps/<app>/ in this repo, into the `ofnir` namespace.
+name: ofnir
+description: ofnir.dev
+repo:
+  url: https://github.com/urosevicvuk/ykube
+  path: tenants/ofnir/apps
+domains:
+  - zone: ofnir.dev
+    gateways: [external, internal]

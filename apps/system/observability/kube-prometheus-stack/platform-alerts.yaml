@@ -20,7 +20,7 @@ spec:
             severity: warning
           annotations:
             summary: "Vault replica {{ $labels.pod }} is not ready (likely sealed)"
-            description: "Vault pod {{ $labels.pod }} has been unready for 5m. After a node reboot, run `task -d seed/rke2 vault:unseal`."
+            description: "Vault pod {{ $labels.pod }} has been unready for 5m. After a node reboot, run `task -d bootstrap vault:unseal`."
 
         - alert: VaultNoActiveLeader
           expr: |
@@ -30,7 +30,7 @@ spec:
             severity: critical
           annotations:
             summary: "Vault has no active unsealed leader"
-            description: "No Vault replica is reporting unsealed/active. ExternalSecrets and OIDC/secret reads will fail until Vault is unsealed (`task -d seed/rke2 vault:unseal`)."
+            description: "No Vault replica is reporting unsealed/active. ExternalSecrets and OIDC/secret reads will fail until Vault is unsealed (`task -d bootstrap vault:unseal`)."
 
     - name: cloudnative-pg
       rules:
@@ -147,7 +147,7 @@ spec:
             summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) was OOM-killed"
             description: "The container hit its memory limit and was killed in the last 10 minutes. Raise the limit or find the leak."
 
-    # Off-site backups (docs/backups.md). A failed Vault snapshot Job also
+    # Off-site backups (bootstrap/BACKUPS.md). A failed Vault snapshot Job also
     # fires the default KubeJobFailed.
     - name: backups
       rules:
