@@ -1,0 +1,83 @@
+# What a tenant's apps may consist of: the permissions of each tenant
+# namespace's `deployer` ServiceAccount, which Argo CD impersonates for every
+# sync and prune of the tenant's Applications (charts/tenant/templates/
+# deployer.yaml binds this role in that namespace only).
+#
+# An ALLOW-list. Anything not here (cluster-scoped kinds, other namespaces,
+# ResourceQuota, EndpointSlices, Gateways, DaemonSets, ...) is refused by the
+# API server with "forbidden", and the sync fails with that message. A tenant
+# that needs another kind: add it here, once, for everyone.
+#
+# Kubernetes' escalation check applies to the tenant's own Roles: a Role or
+# RoleBinding the tenant ships can never grant more than this role has.
+#
+# Read verbs come with every kind because Argo's server-side dry run and apply
+# read the live object first.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ykube-tenant-deployer
+rules:
+  # Core workload plumbing. Pods too: bare Pods and Argo hook Pods.
+  - apiGroups: [""]
+    resources: [configmaps, secrets, services, serviceaccounts, persistentvolumeclaims, pods]
+    verbs: &rw [get, list, watch, create, update, patch, delete]
+  # Workloads. No DaemonSets: one pod per shared host is platform territory.
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets]
+    verbs: *rw
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: *rw
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: *rw
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: *rw
+  # The tenant may restrict its own traffic further; the platform's baseline
+  # (last phase) can't be loosened by these.
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: *rw
+  # Roles inside the namespace, for apps that talk to the API.
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [roles, rolebindings]
+    verbs: *rw
+  # Publishing: routes onto the tenant's own ListenerSets, and per-route
+  # policies. Not Gateways, not ListenerSets, not Envoy extensions.
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes, grpcroutes, referencegrants, backendtlspolicies]
+    verbs: *rw
+  - apiGroups: [gateway.envoyproxy.io]
+    resources: [backendtrafficpolicies, securitypolicies, httproutefilters]
+    verbs: *rw
+  # Secrets from the tenant's own vault-<tenant> store.
+  - apiGroups: [external-secrets.io]
+    resources: [externalsecrets]
+    verbs: *rw
+  # Postgres (CNPG) with its backups.
+  - apiGroups: [postgresql.cnpg.io]
+    resources: [clusters, backups, scheduledbackups, poolers, databases, imagecatalogs]
+    verbs: *rw
+  - apiGroups: [barmancloud.cnpg.io]
+    resources: [objectstores]
+    verbs: *rw
+  # Redis-compatible cache, S3 buckets, PVC backups and snapshots.
+  - apiGroups: [dragonflydb.io]
+    resources: [dragonflies]
+    verbs: *rw
+  - apiGroups: [objectbucket.io]
+    resources: [objectbucketclaims]
+    verbs: *rw
+  - apiGroups: [volsync.backube]
+    resources: [replicationsources, replicationdestinations]
+    verbs: *rw
+  - apiGroups: [snapshot.storage.k8s.io]
+    resources: [volumesnapshots]
+    verbs: *rw
+  # Their own metrics and alerts (Prometheus can't read its own files for
+  # them: arbitraryFSAccessThroughSMs.deny in kube-prometheus-stack).
+  - apiGroups: [monitoring.coreos.com]
+    resources: [servicemonitors, podmonitors, prometheusrules]
+    verbs: *rw

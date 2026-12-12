@@ -1,37 +1,29 @@
-# Tenant boundary: everything that decides what a tenant (an AppProject whose
-# manifests we don't write, e.g. morel from morelrs/infra) is allowed to do.
+# Tenant guardrails: the cluster-wide half of the tenant boundary, the same for
+# every tenant. A tenant's own envelope (namespaces, AppProject, ApplicationSet,
+# deployer, secret store, domains) is charts/tenant + tenants/<name>.yaml; see
+# docs/tenants.md for the whole picture.
 #
-#   namespaces.yaml        every tenant namespace, owned HERE, not by the tenant:
-#                          the `ykube.urosevicvuk.dev/tenant` label and the Pod Security
-#                          level are ours, so a tenant can't relabel its own
-#                          namespace `privileged` and get root on a node.
-#   secret-stores.yaml     one ClusterSecretStore per tenant, reading only
-#                          tenants/<tenant>/* in Vault (vault-backend refuses tenant
-#                          namespaces, see external-secrets/cluster-secret-store.yaml).
-#   admission-policy.yaml  the API-side rules, which hold even for a tenant pod
-#                          with RBAC in its namespace (Argo isn't in that path):
-#                          Services stay ClusterIP (no LoadBalancer/NodePort/
-#                          ExternalName/externalIPs, no tailscale.com/*
-#                          annotations); the kinds the AppProject reserves are
-#                          reserved at the API too; no system-* PriorityClasses.
+#   admission-policy.yaml  the API-side rules, enforced inside the API server
+#                          for every request in a tenant namespace, whoever
+#                          sends it (Argo CD isn't in that path for a tenant
+#                          pod with RBAC):
+#                            tenant-services        Services stay ClusterIP
+#                            tenant-reserved-kinds  quotas, endpoints, Gateways,
+#                                                   ... are the platform's
+#                            tenant-pods            no system-* PriorityClasses
+#                            tenant-appprojects     a tenant AppProject can't be
+#                                                   widened, however rendered
+#   deployer-role.yaml     ykube-tenant-deployer: what a tenant's apps may
+#                          consist of. Argo CD syncs tenant apps AS a
+#                          `deployer` bound to this role in each tenant
+#                          namespace (sync impersonation), so Kubernetes RBAC
+#                          refuses everything else.
 #
-# The rest of the boundary lives where it's enforced:
-#   projects/tenant-boundary.yaml  the git-side rules, one definition patched
-#                            into every tenant AppProject: no cluster-scoped
-#                            kinds (not even Namespace), and a blacklist of
-#                            namespaced kinds that reach past the namespace
-#                            (Gateway, Ingress, hand-written endpoints, quotas,
-#                            Cilium LRP/CEC, Envoy extensions, scrape targets,
-#                            Kyverno).
-#   envoy/gateway-*/gateway.yaml  listeners admit routes by `ykube.urosevicvuk.dev/tenant`:
-#                            our domains reject tenant routes, a tenant's domain
-#                            admits only that tenant.
-#   envoy/issuer.yaml        the ACME issuer is namespaced, so nobody else can
-#                            mint certificates for our zones.
+#   LEGACY, morel only, until morel moves into charts/tenant:
+#   namespaces.yaml        morel's namespaces and labels
+#   secret-stores.yaml     the vault-morel store
 #
-# Onboarding a tenant or a new tenant app dir = add its namespace below (and,
-# for a new tenant, a store + `task -d seed/rke2 vault:tenants`). Until the
-# namespace exists, the tenant's Application fails to sync, by design.
+# Tested on a real API server: tests/tenant-boundary/run.sh (CI on every PR).
 #
 # No top-level `namespace:`: these resources span several namespaces and
 # include cluster-scoped kinds.
@@ -42,6 +34,7 @@ resources:
   - namespaces.yaml
   - secret-stores.yaml
   - admission-policy.yaml
+  - deployer-role.yaml
 
 labels:
   - includeSelectors: false

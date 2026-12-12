@@ -1,3 +1,11 @@
+# LEGACY: only the morel project still uses this (projects/morel.yaml). Every
+# other tenant gets its AppProject from charts/tenant/templates/appproject.yaml,
+# which carries the same blacklist. Delete this file, and the patch in
+# root/kustomization.yaml, when morel moves into the chart. The admission
+# policy `tenant-appprojects` checks both against one required list.
+#
+# The reasons for each blacklisted kind live here until then.
+#
 # What every tenant AppProject may deploy: ONE definition, applied by
 # root/kustomization.yaml to each AppProject labelled `ykube.urosevicvuk.dev/tenant`.
 # A tenant's own file (projects/<tenant>.yaml) only says where its manifests
