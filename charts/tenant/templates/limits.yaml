@@ -1,0 +1,50 @@
+{{- /*
+Budget per namespace. In single-namespace mode `quota` is the whole tenant's
+budget; in list mode each namespace has its own and the tenant's total is
+their sum (each is a hard cap, so the sum can never be exceeded).
+
+The LimitRange gives containers that declare nothing a request and a limit,
+so they still fit under a quota that counts memory/CPU (Kubernetes rejects a
+pod with no request for a resource the quota tracks).
+
+Tenants can't create, change or delete either: their AppProject and the
+tenant-reserved-kinds admission policy keep them for the platform.
+*/ -}}
+{{- if and .Values.namespaces .Values.quota }}
+{{- fail "tenant: `quota` only applies with one namespace; with `namespaces` set, give each entry its own quota" }}
+{{- end }}
+{{- range $ns := (include "tenant.namespaces" . | fromJsonArray) }}
+{{- if $ns.quota }}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tenant
+  namespace: {{ $ns.name }}
+  labels:
+    {{- include "tenant.labels" $ | nindent 4 }}
+  annotations:
+    {{- include "tenant.wave" "-1" | nindent 4 }}
+spec:
+  hard:
+    {{- range $k, $v := $ns.quota }}
+    {{ $k }}: {{ $v | quote }}
+    {{- end }}
+{{- end }}
+{{- if $.Values.limitRange }}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: tenant
+  namespace: {{ $ns.name }}
+  labels:
+    {{- include "tenant.labels" $ | nindent 4 }}
+  annotations:
+    {{- include "tenant.wave" "-1" | nindent 4 }}
+spec:
+  limits:
+    - type: Container
+      {{- toYaml $.Values.limitRange | nindent 6 }}
+{{- end }}
+{{- end }}

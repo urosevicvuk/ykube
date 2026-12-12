@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "ykube tenant",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "repo"],
+  "definitions": {
+    "quota": {
+      "description": "ResourceQuota spec.hard: resource name -> quantity.",
+      "type": "object",
+      "additionalProperties": {
+        "type": ["string", "integer"],
+        "pattern": "^[0-9]+(\\.[0-9]+)?(m|k|Ki|M|Mi|G|Gi|T|Ti)?$"
+      }
+    },
+    "resourceList": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cpu": {"type": ["string", "integer"]},
+        "memory": {"type": "string"},
+        "ephemeral-storage": {"type": "string"}
+      }
+    }
+  },
+  "properties": {
+    "name": {
+      "description": "Tenant id, a DNS label. Names the namespace(s), the AppProject, the stores.",
+      "type": "string",
+      "pattern": "^[a-z]([-a-z0-9]{0,28}[a-z0-9])?$"
+    },
+    "description": {"type": "string"},
+    "repo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url"],
+      "properties": {
+        "url": {"type": "string", "pattern": "^https://"},
+        "revision": {"type": "string", "minLength": 1},
+        "path": {"type": "string", "minLength": 1, "pattern": "^[^/].*[^/]$|^[^/]$"},
+        "credentials": {"type": "string", "pattern": "^$|^[a-z0-9][-a-z0-9/]*[a-z0-9]$"}
+      }
+    },
+    "namespaces": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z]([-a-z0-9]{0,20}[a-z0-9])?$"},
+          "quota": {"$ref": "#/definitions/quota"}
+        }
+      }
+    },
+    "podSecurity": {"type": "string", "enum": ["baseline", "restricted"]},
+    "quota": {"$ref": "#/definitions/quota"},
+    "limitRange": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": {"$ref": "#/definitions/resourceList"},
+        "defaultRequest": {"$ref": "#/definitions/resourceList"},
+        "max": {"$ref": "#/definitions/resourceList"}
+      }
+    },
+    "vault": {"type": "boolean"},
+    "domains": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["zone", "gateways"],
+        "properties": {
+          "zone": {"type": "string", "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+[a-z]{2,}$"},
+          "gateways": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"type": "string", "enum": ["external", "internal"]}
+          }
+        }
+      }
+    },
+    "extraManifests": {
+      "type": "array",
+      "items": {"type": "object", "required": ["apiVersion", "kind", "metadata"]}
+    }
+  }
+}

@@ -1,0 +1,17 @@
+# raf-project.com: school projects and TA-facing services.
+# Workloads: apps/raf/<app>/ in this repo, all into the `raf` namespace.
+name: raf
+description: raf-project.com, school projects and TA-facing services
+repo:
+  url: https://github.com/urosevicvuk/ykube
+  path: apps/raf
+domains:
+  - zone: raf-project.com
+    gateways: [external]
+# Budget: the last hardening phase. Shape, for when it lands:
+# quota:
+#   requests.cpu: "2"
+#   requests.memory: 4Gi
+#   limits.memory: 6Gi
+#   requests.storage: 20Gi
+#   ceph-block-ssd.storageclass.storage.k8s.io/requests.storage: "0"

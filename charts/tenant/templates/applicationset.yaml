@@ -1,0 +1,68 @@
+{{- /*
+Deploys the tenant's repo: one Argo CD Application per app directory.
+
+  single-namespace mode: every directory under repo.path is an app, all into
+                         the one namespace. The tenant adds an app by adding
+                         a directory; nothing to change here.
+  list mode:             exactly the listed directories, <dir> into
+                         <tenant>-<dir>.
+
+`project` is hard-coded from these values, never taken from the tenant's
+repo (Argo CD's ApplicationSet security rule). The {{ "{{ ... }}" }} below are
+left for the ApplicationSet controller to fill in (goTemplate), not Helm.
+
+preserveResourcesOnDeletion: removing an app dir deletes its Application but
+leaves the workload running; clean up by hand.
+*/ -}}
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: {{ .Values.name }}
+  namespace: argocd
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+  annotations:
+    # After the AppProject (wave 0): its Applications need the project.
+    {{- include "tenant.wave" "1" | nindent 4 }}
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  generators:
+    - git:
+        repoURL: {{ .Values.repo.url }}
+        revision: {{ .Values.repo.revision }}
+        directories:
+          {{- if .Values.namespaces }}
+          {{- range .Values.namespaces }}
+          - path: {{ $.Values.repo.path }}/{{ .name }}
+          {{- end }}
+          {{- else }}
+          - path: {{ .Values.repo.path }}/*
+          {{- end }}
+  template:
+    metadata:
+      name: '{{ .Values.name }}-{{ "{{ .path.basename }}" }}'
+      labels:
+        ykube.urosevicvuk.dev/tenant: {{ .Values.name }}
+    spec:
+      project: {{ .Values.name }}
+      source:
+        repoURL: {{ .Values.repo.url }}
+        targetRevision: {{ .Values.repo.revision }}
+        path: '{{ "{{ .path.path }}" }}'
+      destination:
+        server: https://kubernetes.default.svc
+        {{- if .Values.namespaces }}
+        namespace: '{{ .Values.name }}-{{ "{{ .path.basename }}" }}'
+        {{- else }}
+        namespace: {{ .Values.name }}
+        {{- end }}
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - ServerSideApply=true
+          - PruneLast=true

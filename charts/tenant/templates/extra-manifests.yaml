@@ -1,0 +1,9 @@
+{{- /*
+One tenant's one-off objects, rendered verbatim (values.yaml: extraManifests).
+Limited by the tenant-onboarding AppProject's whitelist like everything else
+in the envelope.
+*/ -}}
+{{- range .Values.extraManifests }}
+---
+{{ toYaml . }}
+{{- end }}
