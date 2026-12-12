@@ -1,0 +1,99 @@
+# Off-site backup of the vaultwarden-data-vaultwarden-0 PVC: a daily restic
+# snapshot to R2 through VolSync (apps/system/storage/volsync).
+#
+# Holds what isn't in Postgres: rsa_key.pem (signs every login token; lose it
+# and every client has to log in again), attachments and Sends. Vaultwarden
+# runs as root and its files are root-owned, so the mover runs as root too.
+#
+# Repository: s3://ykube-volsync/vaultwarden, encrypted by restic with the shared
+# password in Vault kv/backup/volsync (keep a copy in Bitwarden: without it
+# the repository is unreadable). Restore: docs/backups.md.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: vaultwarden-restic
+  namespace: vaultwarden
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: vaultwarden-restic
+    creationPolicy: Owner
+    deletionPolicy: Retain
+    template:
+      engineVersion: v2
+      data:
+        RESTIC_REPOSITORY: "s3:{{ .endpoint }}/ykube-volsync/vaultwarden"
+        RESTIC_PASSWORD: "{{ .password }}"
+        AWS_ACCESS_KEY_ID: "{{ .accessKeyId }}"
+        AWS_SECRET_ACCESS_KEY: "{{ .secretAccessKey }}"
+        AWS_DEFAULT_REGION: auto
+  data:
+    - secretKey: endpoint
+      remoteRef:
+        key: backup/volsync
+        property: endpoint
+        conversionStrategy: Default
+        decodingStrategy: None
+        metadataPolicy: None
+        nullBytePolicy: Ignore
+    - secretKey: password
+      remoteRef:
+        key: backup/volsync
+        property: restic-password
+        conversionStrategy: Default
+        decodingStrategy: None
+        metadataPolicy: None
+        nullBytePolicy: Ignore
+    - secretKey: accessKeyId
+      remoteRef:
+        key: backup/volsync
+        property: access-key-id
+        conversionStrategy: Default
+        decodingStrategy: None
+        metadataPolicy: None
+        nullBytePolicy: Ignore
+    - secretKey: secretAccessKey
+      remoteRef:
+        key: backup/volsync
+        property: secret-access-key
+        conversionStrategy: Default
+        decodingStrategy: None
+        metadataPolicy: None
+        nullBytePolicy: Ignore
+---
+apiVersion: volsync.backube/v1alpha1
+kind: ReplicationSource
+metadata:
+  name: vaultwarden-data
+  namespace: vaultwarden
+  annotations:
+    # The CRD comes with the volsync app; on a fresh cluster this app can sync first.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  sourcePVC: vaultwarden-data-vaultwarden-0
+  trigger:
+    schedule: "15 3 * * *"
+  restic:
+    repository: vaultwarden-restic
+    # Snapshot the PVC and back up a clone of the snapshot (same pool, so the
+    # same StorageClass as the source), never the live volume.
+    copyMethod: Snapshot
+    volumeSnapshotClassName: ceph-block
+    storageClassName: ceph-block
+    accessModes: [ReadWriteOnce]
+    # restic's local cache; regenerable, so the 2x tier.
+    cacheStorageClassName: ceph-block-2x
+    cacheCapacity: 1Gi
+    cacheAccessModes: [ReadWriteOnce]
+    pruneIntervalDays: 7
+    retain:
+      daily: 7
+      weekly: 4
+      monthly: 3
+    # Same user as the app, so the mover can read every file it wrote.
+    moverSecurityContext:
+      runAsUser: 0
+      runAsGroup: 0

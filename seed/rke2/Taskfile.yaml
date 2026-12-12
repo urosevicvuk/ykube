@@ -55,6 +55,11 @@ tasks:
     cmds:
       - bash {{.TASKFILE_DIR}}/scripts/07-vault-tenants.sh
 
+  vault:snapshots:
+    desc: 08 — Vault policy + role for the daily Raft snapshot CronJob (vault/snapshot-cronjob.yaml)
+    cmds:
+      - bash {{.TASKFILE_DIR}}/scripts/08-vault-snapshots.sh
+
   vault:unseal:
     desc: Unseal every Vault replica (after node reboots)
     cmds:

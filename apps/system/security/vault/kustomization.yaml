@@ -5,6 +5,7 @@ namespace: vault
 resources:
   - namespace.yaml
   - httproute.yaml
+  - snapshot-cronjob.yaml
 
 helmCharts:
   - name: vault

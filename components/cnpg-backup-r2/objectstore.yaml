@@ -1,0 +1,53 @@
+# Where this namespace's Cluster archives WAL and base backups.
+#
+# serverName is left to its default, the Cluster's name, so every cluster
+# gets its own folder in the one bucket. Barman refuses to archive into a
+# folder that already holds another timeline's WAL, so a cluster restored
+# from here must write under a new serverName (docs/backups.md, "Restore").
+#
+# R2 endpoint: https://<account id>.r2.cloudflarestorage.com, with the
+# account id from the Cloudflare dashboard (R2 -> Overview). Not a secret.
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: r2
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+    # The CRD comes with the plugin (cloudnative-pg app); on a fresh cluster
+    # this app can sync first.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  # Base backups older than this are pruned, with the WAL only they needed.
+  retentionPolicy: "14d"
+  configuration:
+    destinationPath: s3://ykube-postgres/
+    endpointURL: https://REPLACE-WITH-R2-ACCOUNT-ID.r2.cloudflarestorage.com
+    s3Credentials:
+      accessKeyId:
+        name: cnpg-r2
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: cnpg-r2
+        key: SECRET_ACCESS_KEY
+    wal:
+      compression: gzip
+      # Archive up to 4 segments at once, so a burst of writes doesn't queue
+      # behind one upload at a time.
+      maxParallel: 4
+    data:
+      compression: gzip
+  instanceSidecarConfiguration:
+    env:
+      # boto3 (inside barman-cloud) sends AWS's newer CRC checksums by
+      # default; only compute and check them where the API requires it, as
+      # recommended for S3-compatible stores like R2.
+      - name: AWS_REQUEST_CHECKSUM_CALCULATION
+        value: when_required
+      - name: AWS_RESPONSE_CHECKSUM_VALIDATION
+        value: when_required
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi

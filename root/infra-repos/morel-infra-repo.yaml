@@ -5,9 +5,13 @@
 # here while the manifests it unlocks live there.
 #
 # Vault path:
-#     vault kv put kv/morel/infra-repo \
+#     vault kv put kv/argocd/repos/morel-infra \
 #       username=morel-argocd \
 #       password=<fine-grained PAT, Contents: read on morelrs/infra>
+#
+# Under argocd/, not morel/: everything under kv/morel/ is readable by the
+# morel tenant itself (vault-morel store, apps/system/security/tenants/), and
+# this is a platform credential.
 #
 # The `argocd.argoproj.io/secret-type: repository` label is what makes ArgoCD
 # pick a Secret up as repo credentials — without it this is an inert Secret and
@@ -41,7 +45,7 @@ spec:
   data:
     - secretKey: username
       remoteRef:
-        key: morel/infra-repo
+        key: argocd/repos/morel-infra
         property: username
         conversionStrategy: Default
         decodingStrategy: None
@@ -49,7 +53,7 @@ spec:
         nullBytePolicy: Ignore
     - secretKey: password
       remoteRef:
-        key: morel/infra-repo
+        key: argocd/repos/morel-infra
         property: password
         conversionStrategy: Default
         decodingStrategy: None

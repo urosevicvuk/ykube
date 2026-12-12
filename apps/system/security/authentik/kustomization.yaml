@@ -9,6 +9,10 @@ resources:
   - blueprints.yaml
   - httproute.yaml
 
+# Postgres backups to R2: WAL archiving + daily base backup (see the component).
+components:
+  - ../../../../components/cnpg-backup-r2
+
 helmCharts:
   - name: authentik
     repo: https://charts.goauthentik.io

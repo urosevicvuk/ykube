@@ -88,8 +88,8 @@ if section argocd/webhook; then
   log "  set the same value as the secret of each GitHub repo webhook (ykube, morelrs/infra)"
 fi
 
-if section morel/infra-repo; then
-  vault kv put kv/morel/infra-repo \
+if section argocd/repos/morel-infra; then
+  vault kv put kv/argocd/repos/morel-infra \
     username="$(prompt_value '  Git username for morelrs/infra (e.g. morel-argocd)')" \
     password="$(prompt_secret '  Fine-grained PAT, Contents: read on morelrs/infra')"
 fi
@@ -176,6 +176,35 @@ if section vaultwarden/admin; then
   log "  An argon2 hash: docker run --rm -it vaultwarden/server /vaultwarden hash"
   # shellcheck disable=SC2016  # literal $argon2id$ in the prompt
   vault kv put kv/vaultwarden/admin token="$(prompt_secret '  Vaultwarden admin token hash ($argon2id$...)')"
+fi
+
+# --- Backups (docs/backups.md) ------------------------------------------
+# One R2 API token per bucket ("Object Read & Write", that bucket only), so a
+# leaked credential reaches one kind of backup. Endpoint:
+# https://<account id>.r2.cloudflarestorage.com (R2 -> Overview).
+
+if section backup/postgres; then
+  vault kv put kv/backup/postgres \
+    access-key-id="$(prompt_value '  R2 Access Key ID (bucket ykube-postgres)')" \
+    secret-access-key="$(prompt_secret '  R2 Secret Access Key')"
+fi
+
+if section backup/volsync; then
+  warn "  The restic password encrypts every PVC backup: copy it to Bitwarden, or the backups are unreadable."
+  password="$(prompt_secret '  restic password (empty = generate)')"
+  [[ -n "${password}" ]] || password="$(openssl rand -base64 33)"
+  vault kv put kv/backup/volsync \
+    endpoint="$(prompt_value '  R2 endpoint (https://<account id>.r2.cloudflarestorage.com)')" \
+    access-key-id="$(prompt_value '  R2 Access Key ID (bucket ykube-volsync)')" \
+    secret-access-key="$(prompt_secret '  R2 Secret Access Key')" \
+    restic-password="${password}"
+fi
+
+if section backup/vault; then
+  vault kv put kv/backup/vault \
+    endpoint="$(prompt_value '  R2 endpoint (https://<account id>.r2.cloudflarestorage.com)')" \
+    access-key-id="$(prompt_value '  R2 Access Key ID (bucket ykube-vault)')" \
+    secret-access-key="$(prompt_secret '  R2 Secret Access Key')"
 fi
 
 log "Done. ExternalSecrets refresh within a minute:"

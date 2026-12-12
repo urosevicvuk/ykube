@@ -2,6 +2,8 @@ apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: eko-servis
+  labels:
+    ykube.dev/tenant: eko-servis
   namespace: argocd
   finalizers:
     - resources-finalizer.argocd.argoproj.io
@@ -16,35 +18,6 @@ spec:
       server: https://kubernetes.default.svc
     - namespace: 'eko-servis-*'
       server: https://kubernetes.default.svc
-  # Tenant boundary (apps/system/security/tenants/ has the full picture).
-  #
-  # No cluster-scoped kinds at all, not even Namespace: tenant namespaces are
-  # created and labelled by apps/system/security/tenants/namespaces.yaml, so
-  # the tenant can't relabel one `privileged` (root on the node) or attach it
-  # to another tenant. A new app dir needs its namespace added there first.
-  clusterResourceWhitelist: []
-  namespaceResourceWhitelist:
-    - group: '*'
-      kind: '*'
-  # Namespaced kinds that reach past the namespace:
-  namespaceResourceBlacklist:
-    # Own Gateways would provision Envoy with our GatewayClasses (eg-internal
-    # = a tailnet address); tenants attach HTTPRoutes to ours instead.
-    - group: gateway.networking.k8s.io
-      kind: Gateway
-    - group: gateway.networking.x-k8s.io
-      kind: XListenerSet
-    # Ingress with class `tailscale` = a tailnet service.
-    - group: networking.k8s.io
-      kind: Ingress
-    # Quotas and limits on tenant namespaces are ours to set.
-    - group: ''
-      kind: ResourceQuota
-    - group: ''
-      kind: LimitRange
-    # A LocalRedirectPolicy with an addressMatcher redirects traffic for an
-    # IP from pods on the node; CiliumEnvoyConfig injects Envoy listeners.
-    - group: cilium.io
-      kind: CiliumLocalRedirectPolicy
-    - group: cilium.io
-      kind: CiliumEnvoyConfig
+  # What the tenant may deploy (no cluster-scoped kinds, reserved namespaced
+  # kinds) is the same for every tenant: projects/tenant-boundary.yaml, patched
+  # in by root/kustomization.yaml through the ykube.dev/tenant label.
