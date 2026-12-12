@@ -5,6 +5,8 @@ metadata:
   labels:
     ykube.urosevicvuk.dev/tenant: morel
   namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
@@ -21,3 +23,13 @@ spec:
   # What the tenant may deploy (no cluster-scoped kinds, reserved namespaced
   # kinds) is the same for every tenant: projects/tenant-boundary.yaml, patched
   # in by root/kustomization.yaml through the ykube.urosevicvuk.dev/tenant label.
+  # Sync impersonation (projects/default.yaml). Until morel moves into
+  # charts/tenant (where each namespace gets its own `deployer`), its apps keep
+  # deploying as Argo CD's controller, as before.
+  destinationServiceAccounts:
+    - server: https://kubernetes.default.svc
+      namespace: morel
+      defaultServiceAccount: argocd:argocd-application-controller
+    - server: https://kubernetes.default.svc
+      namespace: 'morel-*'
+      defaultServiceAccount: argocd:argocd-application-controller

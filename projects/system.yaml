@@ -3,6 +3,9 @@ kind: AppProject
 metadata:
   name: system
   namespace: argocd
+  annotations:
+    # Before argocd-cm turns impersonation on (wave 0), see projects/default.yaml.
+    argocd.argoproj.io/sync-wave: "-1"
   finalizers:
     - resources-finalizer.argocd.argoproj.io
 spec:
@@ -21,3 +24,9 @@ spec:
   namespaceResourceWhitelist:
     - group: '*'
       kind: '*'
+  # Sync impersonation (projects/default.yaml): platform apps deploy as Argo
+  # CD's own controller account, as before.
+  destinationServiceAccounts:
+    - server: https://kubernetes.default.svc
+      namespace: '*'
+      defaultServiceAccount: argocd:argocd-application-controller

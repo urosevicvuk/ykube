@@ -1,0 +1,54 @@
+# One Application `tenant-<name>` per file in tenants/: the tenant's envelope,
+# rendered from charts/tenant with that file as its values (docs/tenants.md).
+#
+# The envelope then contains the tenant's own AppProject and ApplicationSet,
+# which deploy the tenant's workloads from its repo, as its `deployer`.
+#
+# Deleting tenants/<name>.yaml offboards the tenant: this AppSet cascades
+# (no preserveResourcesOnDeletion, unlike the others), so its project,
+# ApplicationSet, listeners, certificates and secret store go away and its
+# traffic stops. Its namespaces stay (Delete=false), with the data in them,
+# until you delete them by hand. The tenant's own Applications preserve their
+# workloads the same way.
+#
+# The files are inputs only the platform writes (this repository), which is
+# what makes a templated project safe here (Argo CD ApplicationSet security).
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: tenants
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://github.com/urosevicvuk/ykube
+        revision: main
+        files:
+          - path: tenants/*.yaml
+  template:
+    metadata:
+      name: 'tenant-{{ .name }}'
+      labels:
+        ykube.urosevicvuk.dev/tenant: '{{ .name }}'
+    spec:
+      project: tenant-onboarding
+      source:
+        repoURL: https://github.com/urosevicvuk/ykube
+        targetRevision: main
+        path: charts/tenant
+        helm:
+          releaseName: '{{ .name }}'
+          # Relative to the chart; stays inside the repository.
+          valueFiles:
+            - '../../tenants/{{ .path.filename }}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: argocd
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - ServerSideApply=true
