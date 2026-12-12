@@ -26,17 +26,19 @@ applied imperatively after the initial bootstrap.
             └─────────────────────────┬────────────────────────────────┘
                                       │ creates
             ┌─────────────────────────┼────────────────────────────────┐
-            │  AppProjects (6)        │  ApplicationSets (6)           │
-            │  system                 │  system + 5 tenant AppSets     │
-            │  homelab                │                                │
-            │  morel · eko-servis ·   │  → one Application per         │
-            │  ofnir · raf            │    subdirectory                │
+            │  AppProjects            │  ApplicationSets               │
+            │  default (root) ·       │  system · homelab              │
+            │  system · homelab ·     │  tenants → tenant-<name>, one  │
+            │  tenant-onboarding ·    │    envelope per tenants/*.yaml │
+            │  morel (legacy)         │    (charts/tenant)             │
             └─────────────────────────┴────────────────────────────────┘
                                       │
             ┌─────────────────────────▼────────────────────────────────┐
-            │   Generated Applications, isolated by AppProject. Each   │
-            │   pulls a kustomization that wraps a Helm chart          │
-            │   (helmCharts:) plus per-app resources.                  │
+            │   Generated Applications, isolated by AppProject.        │
+            │   Platform apps: a kustomization wrapping a Helm chart   │
+            │   (helmCharts:) plus per-app resources. Tenant apps:     │
+            │   from the tenant's repo, synced AS the tenant's         │
+            │   `deployer` (sync impersonation, docs/tenants.md).      │
             └──────────────────────────────────────────────────────────┘
 ```
 
@@ -44,26 +46,25 @@ applied imperatively after the initial bootstrap.
 
 ```
 ykube/
-├── root/                     # app-of-apps source: argo-cd chart + aggregator + argocd HTTPRoute
-├── projects/                 # 6 AppProjects + tenant-boundary.yaml (what every tenant may deploy)
-├── appsets/                  # 6 ApplicationSets
+├── root/                     # app-of-apps source: argo-cd chart (+ sync impersonation) + aggregator + argocd HTTPRoute
+├── projects/                 # platform AppProjects: default (root), system, homelab, tenant-onboarding; morel (legacy)
+├── appsets/                  # platform ApplicationSets: system, homelab, tenants; morel (legacy)
+├── charts/tenant/            # the tenant envelope (Helm): namespaces, AppProject, AppSet, deployer, store, domains
+├── tenants/                  # one file per tenant: raf, ofnir, eko-servis (docs/tenants.md)
 ├── apps/
 │   ├── system/               # cluster plumbing + shared services (one AppProject, one AppSet)
-│   │   ├── security/         # vault, external-secrets, authentik, kyverno, tenants (tenant boundary)
+│   │   ├── security/         # vault, external-secrets, authentik, kyverno, tenants (tenant guardrails)
 │   │   ├── storage/          # rook-ceph (block + S3), cloudnative-pg (+ barman plugin), dragonfly-operator
 │   │   ├── networking/       # cilium (+ cluster-policies), cert-manager, external-dns, cloudflared, envoy (+ gateway-external, gateway-internal), tailscale-operator
-│   │   ├── platform/         # harbor, forgejo (argo-workflows, argo-events deferred)
-│   │   └── observability/    # kube-prometheus-stack, loki, alloy
+│   │   ├── platform/         # harbor, forgejo, attic, argo-workflows, argo-events
+│   │   └── observability/    # kube-prometheus-stack, loki, alloy, tempo, pyroscope
 │   ├── homelab/              # personal apps on urosevicvuk.dev (excalidraw, opencloud, stirling-pdf, ...)
-│   ├── morel/                # morel.rs tenant
-│   ├── eko-servis/           # eko-servis tenant (no domain yet)
-│   ├── ofnir/                # ofnir.dev tenant (placeholder)
-│   └── raf/                  # raf-project.com tenant (school projects)
+│   └── raf/, ofnir/, eko-servis/   # workloads of tenants hosted in this repo (apps/<tenant>/<app>/)
 ├── components/               # kustomize Components shared by apps (cnpg-backup-r2)
-├── docs/                     # backups.md: what goes to R2, wiring, restore
-├── seed/rke2/                # RKE2 cluster bootstrap (Taskfile stages 00-05) + PLAN.md
-├── seed/k3s/                 # current k3s/firelink (NixOS) bootstrap, until the migration
-├── seed/talos/               # abandoned Talos+Proxmox design, to be deleted
+├── tests/tenant-boundary/    # proves the tenant boundary on a throwaway kind cluster (CI)
+├── docs/                     # backups.md (R2 backups, restore), tenants.md (tenant model, onboarding)
+├── seed/rke2/                # RKE2 cluster bootstrap (Taskfile stages 00-08) + PLAN.md
+├── seed/k3s/                 # old k3s/firelink (NixOS) bootstrap
 ├── flake.nix                 # dev shell: kubectl, helm, kustomize, argocd, cilium, hubble, vault, shellcheck
 └── renovate.json             # PR-only, no automerge
 ```

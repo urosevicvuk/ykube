@@ -8,8 +8,9 @@
 # secrets. The external-secrets role (platform) can't read `tenants/`, and a
 # tenant role can't read `kv/`.
 #
-# For every `vault-<tenant>` ClusterSecretStore in
-# apps/system/security/tenants/secret-stores.yaml, writes
+# For every tenant with a secret store (tenants/*.yaml with `vault` not set to
+# false, plus the legacy stores in apps/system/security/tenants/secret-stores.yaml
+# until morel moves into charts/tenant), writes
 #   policy tenant-<tenant>: read tenants/<tenant>/* and nothing else
 #   role   auth/kubernetes/role/tenant-<tenant>: bound to the ServiceAccount
 #          external-secrets/eso-tenant-<tenant> that the store logs in with
@@ -24,7 +25,7 @@
 # The tenant's ExternalSecrets don't change: their keys (`morel/smtp-creds`)
 # are relative to the store's mount, which is now `tenants`.
 #
-# The tenant list comes from the stores file, so adding a tenant there and
+# The tenant list comes from those files, so adding a tenant there and
 # re-running this is the whole Vault side. Safe to re-run.
 #
 # Token: the root token from secrets/vault-init.json if that file is here,
@@ -38,9 +39,14 @@ require_cluster
 
 stores_file="${REPO_ROOT}/apps/system/security/tenants/secret-stores.yaml"
 mapfile -t tenants < <(
-  yq -r 'select(.kind == "ClusterSecretStore") | .metadata.name | sub("^vault-"; "")' "${stores_file}"
+  {
+    for t in "${REPO_ROOT}"/tenants/*.yaml; do
+      yq -r 'select(.vault != false) | .name' "${t}"
+    done
+    yq -r 'select(.kind == "ClusterSecretStore") | .metadata.name | sub("^vault-"; "")' "${stores_file}"
+  } | sort -u
 )
-[[ ${#tenants[@]} -gt 0 ]] || die "No vault-<tenant> ClusterSecretStores in ${stores_file}."
+[[ ${#tenants[@]} -gt 0 ]] || die "No tenants found in tenants/*.yaml or ${stores_file}."
 
 if [[ -f "${VAULT_INIT_FILE}" ]]; then
   VAULT_TOKEN="$(jq -r .root_token "${VAULT_INIT_FILE}")"

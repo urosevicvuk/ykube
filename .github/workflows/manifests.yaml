@@ -21,6 +21,8 @@ on:
       - "projects/**"
       - "appsets/**"
       - "components/**"
+      - "charts/**"
+      - "tenants/**"
       - ".github/workflows/manifests.yaml"
 
 permissions:
@@ -79,10 +81,15 @@ jobs:
           #   projects/**, appsets/**  root (it includes them).
           #   components/<name>/**     every app whose kustomization uses that
           #                      component (a Component can't be built alone).
-          git diff --name-only "$BASE" HEAD -- apps root projects appsets components | while read -r f; do
+          #   tenants/<name>.yaml      that tenant's envelope (helm, charts/tenant).
+          #   charts/tenant/**         every tenant's envelope.
+          git diff --name-only "$BASE" HEAD -- apps root projects appsets components charts tenants | while read -r f; do
             case "$f" in
               apps/archive/*) continue ;;
               projects/*|appsets/*) echo root; continue ;;
+              tenants/*.yaml) echo "$f"; continue ;;
+              charts/tenant/*) ls tenants/*.yaml; continue ;;
+              charts/*|tenants/*) continue ;;
               components/*)
                 c="$(echo "$f" | cut -d/ -f2)"
                 grep -rlE --include=kustomization.yaml "components/${c}\$" apps root \
@@ -108,13 +115,31 @@ jobs:
           # A worktree at the merge base gives us the "before" render.
           git worktree add -q /tmp/base "${{ steps.changed.outputs.base }}"
 
+          # Render one unit from a checkout ($1 = "." or the base worktree)
+          # exactly as Argo CD does: a tenant file through the tenant chart
+          # (appsets/tenants.yaml: release = the tenant's name, the file as
+          # values, so values.schema.json is enforced), anything else with
+          # kustomize.
+          render() {
+            case "$2" in
+              tenants/*.yaml)
+                helm template "$(yq '.name' "$1/$2")" "$1/charts/tenant" -f "$1/$2" ;;
+              *)
+                kustomize build $KUSTOMIZE_FLAGS "$1/$2" ;;
+            esac
+          }
+
           FAILED=0
           : > /tmp/report.md
           while read -r app; do
             echo "::group::$app"
             name="$(echo "$app" | tr '/' '_')"
 
-            if ! kustomize build $KUSTOMIZE_FLAGS "$app" > "/tmp/out/$name.head" 2>"/tmp/out/$name.err"; then
+            if [ ! -e "$app" ]; then
+              # Removed in this PR (a deleted tenants/*.yaml): empty "after",
+              # so the diff shows everything that goes away.
+              : > "/tmp/out/$name.head"
+            elif ! render . "$app" > "/tmp/out/$name.head" 2>"/tmp/out/$name.err"; then
               { echo "### \`$app\` — RENDER FAILED"
                 echo '```'; tail -30 "/tmp/out/$name.err"; echo '```'; echo
               } >> /tmp/report.md
@@ -136,8 +161,8 @@ jobs:
 
             # "Before" render. A newly added app has no base; treat as empty.
             : > "/tmp/out/$name.base"
-            if [ -d "/tmp/base/$app" ]; then
-              kustomize build $KUSTOMIZE_FLAGS "/tmp/base/$app" > "/tmp/out/$name.base" 2>/dev/null \
+            if [ -e "/tmp/base/$app" ]; then
+              render /tmp/base "$app" > "/tmp/out/$name.base" 2>/dev/null \
                 || : > "/tmp/out/$name.base"
             fi
 
