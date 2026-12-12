@@ -73,8 +73,7 @@ jobs:
 
           # Map each changed file to the units ArgoCD renders:
           #   apps/**, root/**, tenants/*/apps/**   the nearest ancestor dir
-          #                      holding a kustomization.yaml (apps/archive/**
-          #                      skipped: no AppSet generator points at it).
+          #                      holding a kustomization.yaml.
           #   tenants/<name>/tenant.yaml   that tenant's envelope (helm,
           #                      blueprints/charts/tenant).
           #   blueprints/charts/tenant/**  every tenant's envelope.
@@ -82,7 +81,6 @@ jobs:
           #                      that component (a Component can't be built alone).
           git diff --name-only "$BASE" HEAD -- apps root blueprints tenants | while read -r f; do
             case "$f" in
-              apps/archive/*) continue ;;
               tenants/*/tenant.yaml) echo "$f"; continue ;;
               blueprints/charts/tenant/*) ls tenants/*/tenant.yaml; continue ;;
               blueprints/components/*)

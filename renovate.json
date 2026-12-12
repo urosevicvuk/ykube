@@ -55,13 +55,6 @@
   ],
   "packageRules": [
     {
-      "description": "apps/archive/** is not deployed. The AppSet generators only scan apps/system/*/* and apps/homelab/* (see root/appsets/), so nothing under archive/ ever reaches the cluster. Renovate was opening PRs for ~6 dead apps.",
-      "matchFileNames": [
-        "apps/archive/**"
-      ],
-      "enabled": false
-    },
-    {
       "description": "Homelab container images: grouped. Blast radius is one stateless app each, so an all-or-nothing PR is fine and keeps the queue short.",
       "matchManagers": [
         "kubernetes"
