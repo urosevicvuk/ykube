@@ -128,6 +128,25 @@ spec:
             summary: "ExternalSecret {{ $labels.exported_namespace }}/{{ $labels.name }} failed to sync"
             description: "ExternalSecret {{ $labels.name }} in {{ $labels.exported_namespace }} has been Ready=False for 10m."
 
+    - name: containers
+      rules:
+        # A container killed by the kernel OOM killer: it restarted in the
+        # last 10m and its last termination reason is OOMKilled. (Moved from
+        # a Loki rule that matched labels no log stream had.)
+        - alert: ContainerOOMKilled
+          expr: |
+            (
+              kube_pod_container_status_restarts_total
+                - kube_pod_container_status_restarts_total offset 10m >= 1
+            )
+            and ignoring (reason)
+            min_over_time(kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}[10m]) == 1
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) was OOM-killed"
+            description: "The container hit its memory limit and was killed in the last 10 minutes. Raise the limit or find the leak."
+
     # Off-site backups (docs/backups.md). A failed VolSync mover or Vault
     # snapshot Job also fires the default KubeJobFailed.
     - name: backups

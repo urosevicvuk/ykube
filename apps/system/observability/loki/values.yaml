@@ -27,13 +27,12 @@ loki:
     retention_enabled: true
     delete_request_store: filesystem
 
-  # Ruler — turns LogQL expressions in PrometheusRule CRs into firing
-  # Alertmanager alerts. Without this, Loki can show you "logs that
-  # match $pattern" in Grafana but can't *alert* on them.
+  # Ruler — turns LogQL expressions into firing Alertmanager alerts.
+  # Without this, Loki can show you "logs that match $pattern" in Grafana
+  # but can't *alert* on them.
   #
-  # Discovery via the bundled prometheus-operator's PrometheusRule CRs:
-  # any rule with `alert:` + a LogQL `expr:` and the label
-  # `loki_rule=true` is picked up. (See loki-rules.yaml in this dir.)
+  # Rules are ConfigMaps labelled `loki_rule: "true"` (rules.yaml), which
+  # the chart's rules sidecar writes under /rules/<tenant>/.
   rulerConfig:
     enable_api: true
     enable_alertmanager_v2: true
@@ -41,7 +40,10 @@ loki:
     storage:
       type: local
       local:
-        directory: /var/loki/rules
+        # Where the chart's rules sidecar writes the `loki_rule` ConfigMaps
+        # (rules.yaml). Was /var/loki/rules, which nothing wrote to: the
+        # ruler ran with zero rule groups.
+        directory: /rules
     rule_path: /var/loki/rules-tmp
     ring:
       kvstore:

@@ -5,6 +5,9 @@
 # HA per Kyverno's docs: 3 admission replicas (it's in the request path of
 # every API write it has webhooks on), 2 of each background controller.
 admissionController:
+  # Scraped by kube-prometheus-stack (it selects ServiceMonitors cluster-wide).
+  serviceMonitor:
+    enabled: true
   replicas: 3
   resources:
     requests:
@@ -14,6 +17,9 @@ admissionController:
       memory: 512Mi
 
 backgroundController:
+  # Scraped by kube-prometheus-stack (it selects ServiceMonitors cluster-wide).
+  serviceMonitor:
+    enabled: true
   replicas: 2
   resources:
     requests:
@@ -23,6 +29,9 @@ backgroundController:
       memory: 256Mi
 
 cleanupController:
+  # Scraped by kube-prometheus-stack (it selects ServiceMonitors cluster-wide).
+  serviceMonitor:
+    enabled: true
   replicas: 2
   resources:
     requests:
@@ -32,6 +41,9 @@ cleanupController:
       memory: 256Mi
 
 reportsController:
+  # Scraped by kube-prometheus-stack (it selects ServiceMonitors cluster-wide).
+  serviceMonitor:
+    enabled: true
   replicas: 2
   resources:
     requests:
@@ -39,7 +51,3 @@ reportsController:
       memory: 128Mi
     limits:
       memory: 256Mi
-
-# ServiceMonitor scraped by kube-prometheus-stack.
-admissionController.serviceMonitor:
-  enabled: true
