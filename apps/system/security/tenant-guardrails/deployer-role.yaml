@@ -63,15 +63,12 @@ rules:
   - apiGroups: [barmancloud.cnpg.io]
     resources: [objectstores]
     verbs: *rw
-  # Redis-compatible cache, S3 buckets, PVC backups and snapshots.
+  # Redis-compatible cache, S3 buckets, PVC snapshots.
   - apiGroups: [dragonflydb.io]
     resources: [dragonflies]
     verbs: *rw
   - apiGroups: [objectbucket.io]
     resources: [objectbucketclaims]
-    verbs: *rw
-  - apiGroups: [volsync.backube]
-    resources: [replicationsources, replicationdestinations]
     verbs: *rw
   - apiGroups: [snapshot.storage.k8s.io]
     resources: [volumesnapshots]

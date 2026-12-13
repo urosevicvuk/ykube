@@ -195,7 +195,7 @@ its file), plain manifests or a kustomization. Things to know:
 
 - **Allowed kinds**: whatever `ykube-tenant-deployer` lists (workloads,
   Services, config, PVCs, routes and route policies, ExternalSecrets, CNPG
-  Postgres with backups, Dragonfly, S3 buckets, VolSync, ServiceMonitors and
+  Postgres with backups, Dragonfly, S3 buckets, volume snapshots, ServiceMonitors and
   rules, Roles inside the namespace). Services are ClusterIP only.
 
 ## Not done yet
