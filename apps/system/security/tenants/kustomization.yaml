@@ -1,6 +1,7 @@
 # Tenant guardrails: the cluster-wide half of the tenant boundary, the same for
 # every tenant. A tenant's own envelope (namespaces, AppProject, ApplicationSet,
-# deployer, secret store, domains) is blueprints/charts/tenant + tenants/<name>/tenant.yaml; see
+# deployer, secret store, domains) is blueprints/charts/tenant +
+# tenants/<name>/tenant.yaml; see
 # tenants/README.md for the whole picture.
 #
 #   admission-policy.yaml  the API-side rules, enforced inside the API server
@@ -13,17 +14,17 @@
 #                            tenant-pods            no system-* PriorityClasses
 #                            tenant-appprojects     a tenant AppProject can't be
 #                                                   widened, however rendered
+#                            tenant-namespaces      a namespace is a tenant's from
+#                                                   creation or never: no
+#                                                   taking over an existing one
 #   deployer-role.yaml     ykube-tenant-deployer: what a tenant's apps may
 #                          consist of. Argo CD syncs tenant apps AS a
 #                          `deployer` bound to this role in each tenant
 #                          namespace (sync impersonation), so Kubernetes RBAC
 #                          refuses everything else.
 #
-#   LEGACY, morel only, until morel moves into blueprints/charts/tenant:
-#   namespaces.yaml        morel's namespaces and labels
-#   secret-stores.yaml     the vault-morel store
-#
-# Tested on a real API server: blueprints/charts/tenant/tests/run.sh (CI on every PR).
+# Tested on a real API server: blueprints/charts/tenant/tests/run.sh, plus a
+# render-time collision check (tests/collisions.sh). CI runs both on every PR.
 #
 # No top-level `namespace:`: these resources span several namespaces and
 # include cluster-scoped kinds.
@@ -31,8 +32,6 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-  - namespaces.yaml
-  - secret-stores.yaml
   - admission-policy.yaml
   - deployer-role.yaml
 

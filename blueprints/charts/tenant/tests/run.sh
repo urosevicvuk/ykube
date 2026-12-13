@@ -6,7 +6,7 @@
 # (apps/system/security/tenants: admission policies + the deployer role) and
 # every tenant envelope (blueprints/charts/tenant + tenants/*/tenant.yaml, plus the test tenant
 # acme.yaml), then checks, as the identities Argo CD and a tenant would use:
-#   - the real envelopes and the legacy morel AppProject are ACCEPTED,
+#   - every real envelope (and the test tenant) is ACCEPTED,
 #   - every way of widening a tenant AppProject is DENIED,
 #   - a tenant's `deployer` (what Argo syncs as) can create normal workloads
 #     in its namespace and nothing else,
@@ -29,7 +29,6 @@ KIND_NAME="${KIND_NAME:-ykube-tenant-boundary}"
 WORK="$(mktemp -d)"
 KUBECONFIG="${WORK}/kubeconfig"
 export KUBECONFIG
-KUSTOMIZE_FLAGS=(--enable-helm --load-restrictor=LoadRestrictionsNone)
 
 cleanup() {
   if [[ "${KEEP_CLUSTER:-0}" == 1 ]]; then
@@ -124,11 +123,6 @@ for t in "${REPO_ROOT}"/tenants/*/tenant.yaml "${HERE}/acme.yaml"; do
   helm template "${name}" "${REPO_ROOT}/blueprints/charts/tenant" -f "${t}" >"${WORK}/${name}.yaml"
   allow "envelope ${name} (${t#"${REPO_ROOT}/"})" "${ARGO[@]}" apply --server-side -f "${WORK}/${name}.yaml"
 done
-kustomize build "${KUSTOMIZE_FLAGS[@]}" "${REPO_ROOT}/root" |
-  yq 'select(.kind == "AppProject" and .metadata.labels["ykube.urosevicvuk.dev/tenant"] != null)' >"${WORK}/legacy-projects.yaml"
-if [[ -s "${WORK}/legacy-projects.yaml" ]]; then
-  allow "legacy tenant AppProjects from root" "${ARGO[@]}" apply --server-side -f "${WORK}/legacy-projects.yaml"
-fi
 
 log "tenant-appprojects denies widened projects"
 project() { yq 'select(.kind == "AppProject")' "${WORK}/acme.yaml" | yq "$1" | manifest; }
@@ -220,12 +214,35 @@ deny "ResourceQuota" "${O[@]}" -n acme create quota q --hard=pods=1000
 deny "system-node-critical pod" "${O[@]}" -n acme run pc --image=registry.k8s.io/pause:3.10 \
   --overrides='{"spec":{"priorityClassName":"system-node-critical"}}'
 
+log "A namespace is a tenant's from birth, or never"
+# A platform namespace that exists before any tenant (here: `vault`), and a
+# tenant file that reuses its name by mistake. Argo applying that envelope
+# must fail rather than take the namespace over.
+kubectl create namespace vault >/dev/null
+printf 'name: vault\nrepo: {url: https://github.com/example/vault}\n' >"${WORK}/vault-tenant.yaml"
+helm template vault "${REPO_ROOT}/blueprints/charts/tenant" -f "${WORK}/vault-tenant.yaml" |
+  yq 'select(.kind == "Namespace")' >"${WORK}/vault-envelope-ns.yaml"
+deny "an envelope reusing a platform namespace's name (vault)" \
+  "${ARGO[@]}" apply --server-side -f "${WORK}/vault-envelope-ns.yaml"
+deny "moving a namespace to another tenant" \
+  "${ARGO[@]}" label namespace acme ykube.urosevicvuk.dev/tenant=raf --overwrite
+deny "removing a namespace from its tenant" \
+  "${ARGO[@]}" label namespace acme ykube.urosevicvuk.dev/tenant-
+allow "a new namespace born a tenant's" "${ARGO[@]}" apply --server-side -f "$(manifest <<'EOF'
+apiVersion: v1
+kind: Namespace
+metadata: {name: acme-extra, labels: {ykube.urosevicvuk.dev/tenant: acme}}
+EOF
+)"
+
 log "The platform still can"
 # shellcheck disable=SC2016 # expanded by the inner sh, on purpose
 allow "Kubernetes writes the EndpointSlices for acme/web" \
   sh -c 'for _ in $(seq 1 20); do kubectl -n acme get endpointslices -l kubernetes.io/service-name=web -o name | grep -q . && exit 0; sleep 1; done; exit 1'
 allow "break-glass admin (system:masters, as on RKE2)" \
   kubectl --as=system:admin --as-group=system:masters -n acme create quota break-glass --hard=pods=50
+allow "break-glass admin may fix a namespace's tenant label" \
+  kubectl --as=system:admin --as-group=system:masters label namespace vault ykube.urosevicvuk.dev/tenant=vault
 
 printf '\n%s passed, %s failed\n' "${PASSED}" "${FAILED}"
 [[ "${FAILED}" == 0 ]]
