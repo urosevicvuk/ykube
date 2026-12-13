@@ -16,11 +16,16 @@
 source "$(dirname "$0")/common.sh"
 require_cmd kubectl vault jq openssl
 require_cluster
-[[ -f "${VAULT_INIT_FILE}" ]] || die "Run vault:init first — ${VAULT_INIT_FILE} is missing."
+# Token: the root token from secrets/vault-init.json if that file is here (the
+# first run, right after vault:init), otherwise your own login, like the other
+# Vault scripts: ykube-admins get full rights through authentik (06-vault-oidc.sh):
+#   VAULT_ADDR=https://vault.urosevicvuk.dev vault login -method=oidc
+if [[ -f "${VAULT_INIT_FILE}" ]]; then
+  VAULT_TOKEN="$(jq -r .root_token "${VAULT_INIT_FILE}")"
+  export VAULT_TOKEN
+fi
 
 export VAULT_ADDR="http://127.0.0.1:8200"
-VAULT_TOKEN="$(jq -r .root_token "${VAULT_INIT_FILE}")"
-export VAULT_TOKEN
 
 log "Port-forwarding to the active Vault replica"
 kubectl -n vault port-forward svc/vault-active 8200:8200 >/dev/null 2>&1 &
@@ -31,6 +36,8 @@ for _ in $(seq 1 20); do
   sleep 1
 done
 vault status >/dev/null || die "Vault is not reachable/unsealed through the port-forward."
+vault token lookup >/dev/null 2>&1 ||
+  die "No usable Vault token. Run: VAULT_ADDR=https://vault.urosevicvuk.dev vault login -method=oidc"
 
 prompt_secret() {
   local value
