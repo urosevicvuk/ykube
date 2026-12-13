@@ -1,4 +1,4 @@
-# Admission rules for tenant namespaces (labelled `ykube.dev/tenant`).
+# Admission rules for tenant namespaces (labelled `ykube.urosevicvuk.dev/tenant`).
 # Native ValidatingAdmissionPolicies (CEL in the API server), so no extra
 # component and nothing in the request path that can be down. They bind to
 # tenant namespaces only and never touch our own apps.
@@ -51,7 +51,7 @@ spec:
   matchResources:
     namespaceSelector:
       matchExpressions:
-        - key: ykube.dev/tenant
+        - key: ykube.urosevicvuk.dev/tenant
           operator: Exists
 ---
 # --- 2. Reserved kinds ------------------------------------------------------
@@ -124,7 +124,7 @@ spec:
   matchResources:
     namespaceSelector:
       matchExpressions:
-        - key: ykube.dev/tenant
+        - key: ykube.urosevicvuk.dev/tenant
           operator: Exists
 ---
 # --- 3. Pods can't jump the queue -------------------------------------------
@@ -160,5 +160,5 @@ spec:
   matchResources:
     namespaceSelector:
       matchExpressions:
-        - key: ykube.dev/tenant
+        - key: ykube.urosevicvuk.dev/tenant
           operator: Exists

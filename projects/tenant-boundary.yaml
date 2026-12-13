@@ -1,5 +1,5 @@
 # What every tenant AppProject may deploy: ONE definition, applied by
-# root/kustomization.yaml to each AppProject labelled `ykube.dev/tenant`.
+# root/kustomization.yaml to each AppProject labelled `ykube.urosevicvuk.dev/tenant`.
 # A tenant's own file (projects/<tenant>.yaml) only says where its manifests
 # come from (sourceRepos) and where they may go (destinations).
 #

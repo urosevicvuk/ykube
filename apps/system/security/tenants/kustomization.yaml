@@ -2,7 +2,7 @@
 # manifests we don't write, e.g. morel from morelrs/infra) is allowed to do.
 #
 #   namespaces.yaml        every tenant namespace, owned HERE, not by the tenant:
-#                          the `ykube.dev/tenant` label and the Pod Security
+#                          the `ykube.urosevicvuk.dev/tenant` label and the Pod Security
 #                          level are ours, so a tenant can't relabel its own
 #                          namespace `privileged` and get root on a node.
 #   secret-stores.yaml     one ClusterSecretStore per tenant, reading only
@@ -23,7 +23,7 @@
 #                            (Gateway, Ingress, hand-written endpoints, quotas,
 #                            Cilium LRP/CEC, Envoy extensions, scrape targets,
 #                            Kyverno).
-#   envoy/gateway-*/gateway.yaml  listeners admit routes by `ykube.dev/tenant`:
+#   envoy/gateway-*/gateway.yaml  listeners admit routes by `ykube.urosevicvuk.dev/tenant`:
 #                            our domains reject tenant routes, a tenant's domain
 #                            admits only that tenant.
 #   envoy/issuer.yaml        the ACME issuer is namespaced, so nobody else can

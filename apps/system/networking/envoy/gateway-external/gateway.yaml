@@ -43,7 +43,7 @@ spec:
     #
     # Who may attach (namespace labels set by apps/system/security/tenants/,
     # which tenants can't edit): urosevicvuk.dev only from namespaces WITHOUT
-    # `ykube.dev/tenant` (ours), each tenant zone only from that tenant's
+    # `ykube.urosevicvuk.dev/tenant` (ours), each tenant zone only from that tenant's
     # namespaces. Otherwise any tenant could claim e.g. login.urosevicvuk.dev
     # with our wildcard cert. Same on gateway-internal. The plain-HTTP
     # listener only serves the redirect route next to it (`from: Same`).
@@ -62,7 +62,7 @@ spec:
           from: Selector
           selector:
             matchExpressions:
-              - key: ykube.dev/tenant
+              - key: ykube.urosevicvuk.dev/tenant
                 operator: DoesNotExist
     - name: https-urosevicvuk-apex
       protocol: HTTPS
@@ -79,7 +79,7 @@ spec:
           from: Selector
           selector:
             matchExpressions:
-              - key: ykube.dev/tenant
+              - key: ykube.urosevicvuk.dev/tenant
                 operator: DoesNotExist
     - name: https-morel
       protocol: HTTPS
@@ -96,7 +96,7 @@ spec:
           from: Selector
           selector:
             matchLabels:
-              ykube.dev/tenant: morel
+              ykube.urosevicvuk.dev/tenant: morel
     - name: https-morel-apex
       protocol: HTTPS
       port: 443
@@ -112,7 +112,7 @@ spec:
           from: Selector
           selector:
             matchLabels:
-              ykube.dev/tenant: morel
+              ykube.urosevicvuk.dev/tenant: morel
     - name: https-raf
       protocol: HTTPS
       port: 443
@@ -128,7 +128,7 @@ spec:
           from: Selector
           selector:
             matchLabels:
-              ykube.dev/tenant: raf
+              ykube.urosevicvuk.dev/tenant: raf
     - name: https-raf-apex
       protocol: HTTPS
       port: 443
@@ -144,7 +144,7 @@ spec:
           from: Selector
           selector:
             matchLabels:
-              ykube.dev/tenant: raf
+              ykube.urosevicvuk.dev/tenant: raf
     - name: https-ofnir
       protocol: HTTPS
       port: 443
@@ -160,7 +160,7 @@ spec:
           from: Selector
           selector:
             matchLabels:
-              ykube.dev/tenant: ofnir
+              ykube.urosevicvuk.dev/tenant: ofnir
     - name: https-ofnir-apex
       protocol: HTTPS
       port: 443
@@ -176,4 +176,4 @@ spec:
           from: Selector
           selector:
             matchLabels:
-              ykube.dev/tenant: ofnir
+              ykube.urosevicvuk.dev/tenant: ofnir

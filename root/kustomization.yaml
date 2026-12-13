@@ -33,10 +33,10 @@ helmCharts:
     includeCRDs: true
 
 # The tenant boundary, defined once for every tenant AppProject (selected by
-# its `ykube.dev/tenant` label). See projects/tenant-boundary.yaml.
+# its `ykube.urosevicvuk.dev/tenant` label). See projects/tenant-boundary.yaml.
 patches:
   - path: ../projects/tenant-boundary.yaml
     target:
       group: argoproj.io
       kind: AppProject
-      labelSelector: ykube.dev/tenant
+      labelSelector: ykube.urosevicvuk.dev/tenant

@@ -3,7 +3,7 @@ kind: AppProject
 metadata:
   name: morel
   labels:
-    ykube.dev/tenant: morel
+    ykube.urosevicvuk.dev/tenant: morel
   namespace: argocd
   finalizers:
     - resources-finalizer.argocd.argoproj.io
@@ -20,4 +20,4 @@ spec:
       server: https://kubernetes.default.svc
   # What the tenant may deploy (no cluster-scoped kinds, reserved namespaced
   # kinds) is the same for every tenant: projects/tenant-boundary.yaml, patched
-  # in by root/kustomization.yaml through the ykube.dev/tenant label.
+  # in by root/kustomization.yaml through the ykube.urosevicvuk.dev/tenant label.
