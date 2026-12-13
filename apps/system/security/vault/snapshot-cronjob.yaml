@@ -144,7 +144,7 @@ spec:
                   memory: 128Mi
           containers:
             - name: upload
-              image: rclone/rclone:1.76.0
+              image: rclone/rclone:1.76.1
               args:
                 - copy
                 - --s3-no-check-bucket
