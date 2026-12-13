@@ -40,3 +40,11 @@ labels:
     pairs:
       app.kubernetes.io/part-of: system
       app.kubernetes.io/managed-by: argocd
+
+# The guardrails outlive their Application: deleting or renaming this app
+# (Argo CD deletes the old Application on a rename) never takes the admission
+# policies and the deployer role with it, which would leave every tenant
+# unguarded and unable to sync until they're back. Removing one of them from
+# Git still prunes it; only Application deletion is blocked.
+commonAnnotations:
+  argocd.argoproj.io/sync-options: Delete=false
