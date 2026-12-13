@@ -1,3 +1,14 @@
+# ARCHIVED 2026-12-12, ran for an afternoon. Not needed yet, and its events
+# were the largest thing in Loki: ~15 GB/day of raw JSON on the chart
+# defaults, ~1.6 GB/day after Loki's ~9.4x compression, ~11 GB of the 15.7 GB
+# Loki volume at 7-day retention. values.yaml has the tuned export (exec
+# only, no runc shim, no duplicate parent pod, argv secrets masked), which
+# should cut that to roughly a quarter. Tetragon's startup dump of every
+# running process makes the first minutes much heavier than steady state.
+#
+# To bring it back: grow Loki's volume first (or move Loki to the Ceph S3
+# store), then `git mv apps/archive/system/tetragon apps/system/security/`.
+#
 # Tetragon — eBPF runtime security observability (from the Cilium project).
 # Sees every process exec/exit in every pod with its full ancestry, pod and
 # workload, and with TracingPolicies, file access, network calls and syscalls,

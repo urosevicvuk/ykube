@@ -49,7 +49,7 @@ ykube/
 ├── appsets/                  # 6 ApplicationSets
 ├── apps/
 │   ├── system/               # cluster plumbing + shared services (one AppProject, one AppSet)
-│   │   ├── security/         # vault, external-secrets, authentik, kyverno, tetragon, tenants (tenant boundary)
+│   │   ├── security/         # vault, external-secrets, authentik, kyverno, tenants (tenant boundary)
 │   │   ├── storage/          # rook-ceph (block + S3), cloudnative-pg, dragonfly-operator
 │   │   ├── networking/       # cilium (+ cluster-policies), cert-manager, external-dns, cloudflared, envoy (+ gateway-external, gateway-internal), tailscale-operator
 │   │   ├── platform/         # harbor, forgejo (argo-workflows, argo-events deferred)

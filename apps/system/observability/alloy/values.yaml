@@ -26,14 +26,24 @@ alloy:
       // monitoring.grafana.com/v1alpha2 PodLogs CRs so tenants opt
       // into log shipping per-namespace (analogous to PodMonitor).
       // Requires the alloy-operator subchart to install the CRD.
-      // Current discovery.kubernetes pulls every pod's logs, which is
-      // fine for the small cluster but doesn't scale to multi-tenant.
-      discovery.kubernetes "pods" {
+      //
+      // Node-local: each DaemonSet pod discovers only the pods on its own
+      // node (HOSTNAME is the node name; the chart sets it from
+      // spec.nodeName). Cluster-wide discovery made all three Alloys tail
+      // every container: 3x the API-server log streams, Loki deduping, and
+      // after any Alloy restart a burst of "entry too far behind" 400s as
+      // the fresh pod re-sent what its siblings had already pushed.
+      // Shared with the eBPF profiler below.
+      discovery.kubernetes "local_pods" {
         role = "pod"
+        selectors {
+          role  = "pod"
+          field = "spec.nodeName=" + sys.env("HOSTNAME")
+        }
       }
 
       discovery.relabel "pods" {
-        targets = discovery.kubernetes.pods.targets
+        targets = discovery.kubernetes.local_pods.targets
 
         rule {
           source_labels = ["__meta_kubernetes_namespace"]
@@ -153,17 +163,8 @@ alloy:
       // Every container on this node, sampled from the kernel (no SDK, no
       // restarts): flamegraphs per namespace/pod/container in Grafana's
       // Pyroscope datasource. Needs hostPID + privileged (controller and
-      // securityContext below). Only this node's pods: HOSTNAME is the node
-      // name (the chart sets it from spec.nodeName), so the three DaemonSet
-      // pods split the work instead of each profiling everything.
-      discovery.kubernetes "local_pods" {
-        role = "pod"
-        selectors {
-          role  = "pod"
-          field = "spec.nodeName=" + sys.env("HOSTNAME")
-        }
-      }
-
+      // securityContext below). Uses the node-local discovery from the log
+      // pipeline above, so each node profiles only its own containers.
       discovery.relabel "local_pods" {
         targets = discovery.kubernetes.local_pods.targets
 

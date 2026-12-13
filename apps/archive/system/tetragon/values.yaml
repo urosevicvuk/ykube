@@ -1,0 +1,54 @@
+# Tetragon values. Chart defaults otherwise, which already:
+#   - export PROCESS_EXEC/EXIT plus whatever TracingPolicies add (kprobes,
+#     tracepoints, LSM) as JSON to the export-stdout container,
+#   - drop kubelet health-check execs and everything from the host itself and
+#     kube-system/cilium (exportDenyList), which keeps the Loki volume sane.
+#
+# No TracingPolicies yet: start by looking at the exec stream in Grafana
+# ({namespace="tetragon", container="export-stdout"} | json), then add
+# policies (TracingPolicy CRs, cluster-wide, or TracingPolicyNamespaced) as
+# their own files here.
+
+tetragon:
+  # --- Export volume (measured 2026-12-12 on the chart defaults) ---
+  # ~2,600 events/min at ~4 KB each = ~27 GB/day of raw JSON into Loki, 79%
+  # of all log volume, against a 15 GiB Loki volume with 7-day retention.
+  # Where it came from, per 10 min: 14.7k PROCESS_EXIT, 11.4k PROCESS_EXEC,
+  # of which 4.5k were runc's exec shim (/proc/self/fd/N, one per exec probe
+  # and `kubectl exec`); and every event carried the pod metadata twice
+  # (process.pod and parent.pod, ~0.5 KB each).
+  #
+  # Exec only: an exit says nothing an exec doesn't, beyond the exit code.
+  # TracingPolicy events (kprobes, tracepoints, LSM, uprobes) stay in.
+  exportAllowList: |-
+    {"event_set":["PROCESS_EXEC", "PROCESS_KPROBE", "PROCESS_UPROBE", "PROCESS_TRACEPOINT", "PROCESS_LSM"]}
+  # Chart defaults (kubelet health-check execs; the host itself, kube-system
+  # and cilium) plus runc's shim: the command it runs is its own exec event
+  # right after, so dropping the shim loses nothing.
+  exportDenyList: |-
+    {"health_check":true}
+    {"namespace":["", "cilium", "kube-system"]}
+    {"binary_regex":["^/proc/self/fd/[0-9]+$"]}
+  # The parent's pod is the process's pod in all but the rarest cases.
+  fieldFilters: |-
+    {"fields":"parent.pod,parent.docker","action":"EXCLUDE"}
+  # Command lines land in Loki, readable by anyone with Grafana. Mask the
+  # usual ways secrets get passed on argv.
+  redactionFilters: |-
+    {"redact": ["(?i)--?(?:password|passwd|pass|token|secret|api-key|apikey)(?:\\s+|=)(\\S*)"]}
+    {"redact": ["(?i)(?:password|passwd|token|secret|api_key|apikey)=(\\S*)"]}
+
+  prometheus:
+    serviceMonitor:
+      enabled: true
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+tetragonOperator:
+  prometheus:
+    serviceMonitor:
+      enabled: true
