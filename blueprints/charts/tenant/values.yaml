@@ -1,0 +1,67 @@
+# The tenant envelope's inputs: everything a tenants/<name>/tenant.yaml may set.
+# values.schema.json rejects anything else (typos fail the render, in CI).
+#
+# What a tenant may DO (the boundary) is not here on purpose: it's fixed in
+# templates/appproject.yaml and the deployer role, and checked again by the
+# cluster's admission policies. Values decide what a tenant GETS.
+
+# Tenant id. Everything is named after it: the namespace(s), the AppProject,
+# the ApplicationSet, the secret store `vault-<name>`, the ListenerSets.
+name: ""
+
+# Free text, shown on the AppProject in the Argo CD UI.
+description: ""
+
+# Where the tenant's workloads live. Every directory directly under `path` is
+# one Argo CD Application (`<name>-<dir>`).
+repo:
+  url: ""
+  revision: main
+  path: apps
+  # Vault path in the platform's kv/ mount holding `username` + `password`
+  # for a private repo (e.g. argocd/repos/morel-infra). Empty = public repo.
+  credentials: ""
+
+# Namespaces.
+#   [] (default): ONE namespace named <name>. Every app dir deploys into it,
+#      and `quota` below is the whole tenant's budget.
+#   a list: one namespace per entry, named <name>-<entry>. App dir <x>
+#      deploys into <name>-<x> (a dir with no matching entry is refused by the
+#      AppProject). Each entry carries its own quota; the tenant's total is
+#      the sum.
+#   e.g. [{name: system, quota: {requests.memory: 4Gi}}, {name: website}]
+namespaces: []
+
+# Pod Security level enforced on the tenant's namespaces. `restricted` is
+# stricter; nothing looser than `baseline` exists here.
+podSecurity: baseline
+
+# ResourceQuota `spec.hard` for the single namespace (ignored in list mode,
+# where each namespace has its own). Empty = no quota.
+# e.g. {requests.cpu: "2", requests.memory: 4Gi, limits.memory: 6Gi,
+#       requests.storage: 20Gi, ceph-block-ssd.storageclass.storage.k8s.io/requests.storage: "0"}
+quota: {}
+
+# LimitRange container defaults/maxima for every tenant namespace, so pods
+# that declare no resources still fit a quota. Empty = no LimitRange.
+# e.g. {defaultRequest: {cpu: 50m, memory: 128Mi}, default: {memory: 256Mi}, max: {memory: 4Gi}}
+limitRange: {}
+
+# A Vault secret store `vault-<name>` reading tenants/<name>/* (the
+# `tenants` KV mount). The Vault role behind it is written by
+# `task -d bootstrap vault:tenants`.
+vault: true
+
+# Domains the tenant may serve, and on which gateway(s):
+#   external: public, through the Cloudflare tunnel
+#   internal: tailnet only
+# Each zone gets a wildcard certificate and, per gateway, listeners for the
+# apex and *.zone in the ListenerSet `<name>-<gateway>`, which accepts routes
+# from this tenant's namespaces only.
+# e.g. [{zone: raf-project.com, gateways: [external]}]
+domains: []
+
+# Escape hatch for one tenant's one-off needs: whole objects rendered as
+# given. Still limited by the tenant-onboarding AppProject's whitelist, and by
+# everything else in the cluster. Prefer a new value if two tenants need it.
+extraManifests: []

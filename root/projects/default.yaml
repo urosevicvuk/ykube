@@ -1,0 +1,30 @@
+# The `default` project, which only the root Application uses (root/app-of-apps.yaml).
+# Argo CD creates it with every permission and any source repo; managed here so
+# it's (a) limited to this repository and (b) mapped for sync impersonation.
+#
+# Impersonation is on cluster-wide (root/values.yaml) with enforcement: every
+# project must say which ServiceAccount its syncs run as, or they fail. Platform
+# projects deploy as Argo CD's own controller account (cluster-admin), exactly
+# as before; only tenant projects deploy as their namespaces' `deployer`.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: default
+  namespace: argocd
+  annotations:
+    # Before argocd-cm turns impersonation on (wave 0) in the same root sync.
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: Root only (Argo CD itself, AppProjects, ApplicationSets).
+  sourceRepos:
+    - https://github.com/urosevicvuk/ykube
+  destinations:
+    - server: '*'
+      namespace: '*'
+  clusterResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  destinationServiceAccounts:
+    - server: https://kubernetes.default.svc
+      namespace: '*'
+      defaultServiceAccount: argocd:argocd-application-controller

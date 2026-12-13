@@ -26,11 +26,19 @@ metadata:
   # CGNAT tailnet IP for proxied records.
 spec:
   gatewayClassName: eg-internal
+  # Tenant zones attach as ListenerSets `<tenant>-<gateway>`, rendered by each
+  # tenant's envelope (blueprints/charts/tenant/templates/domains.yaml) into this
+  # namespace. Same namespace only: tenants can't create ListenerSets at all
+  # (AppProject boundary + tenant-reserved-kinds), and nothing outside this
+  # namespace can add listeners to the shared Gateway.
+  allowedListeners:
+    namespaces:
+      from: Same
   # One listener per zone+pattern, matching the gateway-external split: each
   # SNI matcher gets its own listener so Envoy doesn't NACK on xDS for
   # duplicate filter chains. Both the wildcard and apex are listed so e.g.
   # `ofnir.dev` and `docs.ofnir.dev` both attach. Route admission by
-  # `ykube.dev/tenant`, same rules as gateway-external (see the note there).
+  # `ykube.urosevicvuk.dev/tenant`, same rules as gateway-external (see the note there).
   listeners:
     - name: https-urosevicvuk
       protocol: HTTPS
@@ -47,40 +55,8 @@ spec:
           from: Selector
           selector:
             matchExpressions:
-              - key: ykube.dev/tenant
+              - key: ykube.urosevicvuk.dev/tenant
                 operator: DoesNotExist
-    - name: https-ofnir
-      protocol: HTTPS
-      port: 443
-      hostname: "*.ofnir.dev"
-      tls:
-        mode: Terminate
-        certificateRefs:
-          - kind: Secret
-            name: wildcard-ofnir-dev-tls
-            group: ""
-      allowedRoutes:
-        namespaces:
-          from: Selector
-          selector:
-            matchLabels:
-              ykube.dev/tenant: ofnir
-    - name: https-ofnir-apex
-      protocol: HTTPS
-      port: 443
-      hostname: "ofnir.dev"
-      tls:
-        mode: Terminate
-        certificateRefs:
-          - kind: Secret
-            name: wildcard-ofnir-dev-tls
-            group: ""
-      allowedRoutes:
-        namespaces:
-          from: Selector
-          selector:
-            matchLabels:
-              ykube.dev/tenant: ofnir
     # morel.rs on the INTERNAL gateway (2026-09-22): morel-system is an office-
     # internal app and stays tailnet-only while it's being brought up. Without
     # these listeners an HTTPRoute for `system.morel.rs` cannot attach here at
@@ -106,7 +82,7 @@ spec:
           from: Selector
           selector:
             matchLabels:
-              ykube.dev/tenant: morel
+              ykube.urosevicvuk.dev/tenant: morel
     - name: https-morel-apex
       protocol: HTTPS
       port: 443
@@ -122,4 +98,4 @@ spec:
           from: Selector
           selector:
             matchLabels:
-              ykube.dev/tenant: morel
+              ykube.urosevicvuk.dev/tenant: morel

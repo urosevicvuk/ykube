@@ -104,6 +104,16 @@ configs:
     kustomize.buildOptions: "--enable-helm --load-restrictor=LoadRestrictionsNone"
     application.resourceTrackingMethod: annotation
 
+    # Sync impersonation (beta since Argo CD 3.5): every sync and prune runs
+    # as the ServiceAccount the Application's AppProject maps its destination
+    # to (spec.destinationServiceAccounts). Enforced, the default: a
+    # destination with no mapping fails rather than falling back to the
+    # controller. Platform projects map to the controller itself (no change
+    # for them); tenant projects map to their namespaces' `deployer`, so
+    # Kubernetes RBAC bounds what a tenant's repo can create. See
+    # root/projects/default.yaml and tenants/README.md.
+    application.sync.impersonation.enabled: "true"
+
     # Login with authentik (apps/system/security/authentik/blueprints.yaml).
     # The secret is the `oidc.authentik.clientSecret` key that ESO merges into
     # argocd-secret (root/argocd-webhook-secret.yaml). The local `admin`

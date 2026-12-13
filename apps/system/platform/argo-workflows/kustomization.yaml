@@ -10,7 +10,7 @@ resources:
 
 # Postgres backups to R2: WAL archiving + daily base backup (see the component).
 components:
-  - ../../../../components/cnpg-backup-r2
+  - ../../../../blueprints/components/cnpg-backup-r2
 
 helmCharts:
   - name: argo-workflows

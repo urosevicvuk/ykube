@@ -2,10 +2,10 @@
 # TLS terminates at the cluster Gateway; Vault speaks HTTP in-cluster.
 # ESO consumes via Kubernetes auth (SA: external-secrets/external-secrets).
 #
-# Bootstrap: seed/rke2 stage 04 (vault:init) inits vault-0 and unseals all
+# Bootstrap: bootstrap stage 04 (vault:init) inits vault-0 and unseals all
 # three; vault-1/2 join raft on their own via the retry_join blocks below.
 # Auto-unseal is not configured — after node reboots run
-# `task -d seed/rke2 vault:status` / `vault:unseal`. Raft keeps serving as
+# `task -d bootstrap vault:status` / `vault:unseal`. Raft keeps serving as
 # long as 2 of 3 members are unsealed.
 
 global:

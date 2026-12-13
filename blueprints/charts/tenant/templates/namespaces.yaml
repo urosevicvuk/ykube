@@ -1,0 +1,26 @@
+{{- /*
+The tenant's namespace(s). Owned by the envelope, never by the tenant: the
+`ykube.urosevicvuk.dev/tenant` label decides which Gateway listeners accept its routes,
+which secret store it may use and which admission policies apply, and the
+Pod Security level keeps its pods off the hosts. The tenant's AppProject has
+no cluster-scoped kinds, so it can't create or relabel a namespace.
+
+Prune=false,Delete=false: removing a namespace from the values, or deleting
+the tenant, never deletes the namespace and its data. Delete it by hand.
+*/ -}}
+{{- range (include "tenant.namespaces" . | fromJsonArray) }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .name }}
+  labels:
+    {{- include "tenant.labels" $ | nindent 4 }}
+    pod-security.kubernetes.io/enforce: {{ $.Values.podSecurity }}
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+  annotations:
+    {{- include "tenant.wave" "-2" | nindent 4 }}
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+{{- end }}

@@ -30,14 +30,11 @@
           argocd
           cloudflared
 
-          # Bootstrap (seed/rke2) and host installs (ynix, nixos-anywhere)
-          go-task # Taskfile runner — orchestrates seed/ stages
+          # Bootstrap (bootstrap/) and host installs (ynix, nixos-anywhere)
+          go-task # Taskfile runner — orchestrates the bootstrap/ stages
           nixos-anywhere
           shellcheck
-
-          # Only for the abandoned seed/talos pipeline; drop together with it.
-          talosctl
-          opentofu
+          kind # blueprints/charts/tenant/tests (tenant boundary on a throwaway cluster)
 
           # Cilium
           cilium-cli
@@ -54,12 +51,7 @@
           git
           curl
           openssl
-          netcat-gnu # nc — used by stage 03 to wait for Talos APId
         ];
-
-        shellHook = ''
-          export INFRA_ROOT="$PWD/seed/talos"
-        '';
       };
     });
 }

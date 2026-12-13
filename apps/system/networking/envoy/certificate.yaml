@@ -3,6 +3,10 @@
 # reference these Secrets by name; same-namespace = no ReferenceGrant needed.
 #
 # All issued by the namespaced Issuer letsencrypt-prod (issuer.yaml), Cloudflare DNS-01.
+#
+# Only the platform's zone and morel.rs (until morel moves into blueprints/charts/tenant)
+# are here. Tenant zones get their certificate from their envelope
+# (blueprints/charts/tenant/templates/domains.yaml), in this namespace, from the same Issuer.
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -23,6 +27,11 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: wildcard-morel-rs
+  annotations:
+    # Handover to charts/tenant (the morel migration): when this file stops
+    # rendering it, keep the object so tenant-morel adopts it by name, instead of
+    # this app deleting it first.
+    argocd.argoproj.io/sync-options: Prune=false
   namespace: envoy-gateway-system
 spec:
   secretName: wildcard-morel-rs-tls
@@ -33,33 +42,3 @@ spec:
   dnsNames:
     - morel.rs
     - '*.morel.rs'
----
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: wildcard-raf-project-com
-  namespace: envoy-gateway-system
-spec:
-  secretName: wildcard-raf-project-com-tls
-  issuerRef:
-    name: letsencrypt-prod
-    kind: Issuer
-  commonName: '*.raf-project.com'
-  dnsNames:
-    - raf-project.com
-    - '*.raf-project.com'
----
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: wildcard-ofnir-dev
-  namespace: envoy-gateway-system
-spec:
-  secretName: wildcard-ofnir-dev-tls
-  issuerRef:
-    name: letsencrypt-prod
-    kind: Issuer
-  commonName: '*.ofnir.dev'
-  dnsNames:
-    - ofnir.dev
-    - '*.ofnir.dev'

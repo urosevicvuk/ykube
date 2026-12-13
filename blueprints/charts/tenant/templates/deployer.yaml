@@ -1,0 +1,41 @@
+{{- /*
+The robot Argo CD deploys the tenant's apps AS (sync impersonation): one
+`deployer` ServiceAccount per tenant namespace, mapped in the AppProject's
+destinationServiceAccounts. What it may create is the ClusterRole
+`ykube-tenant-deployer` (apps/system/security/tenants/deployer-role.yaml),
+granted here in this namespace only. Kubernetes RBAC then refuses anything
+else in the tenant's repo, and its escalation check stops a tenant Role from
+granting more than the deployer itself has.
+*/ -}}
+{{- range (include "tenant.namespaces" . | fromJsonArray) }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deployer
+  namespace: {{ .name }}
+  labels:
+    {{- include "tenant.labels" $ | nindent 4 }}
+  annotations:
+    {{- include "tenant.wave" "-1" | nindent 4 }}
+# Argo impersonates it; nothing runs as it, so no token in any pod.
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deployer
+  namespace: {{ .name }}
+  labels:
+    {{- include "tenant.labels" $ | nindent 4 }}
+  annotations:
+    {{- include "tenant.wave" "-1" | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ykube-tenant-deployer
+subjects:
+  - kind: ServiceAccount
+    name: deployer
+    namespace: {{ .name }}
+{{- end }}

@@ -1,0 +1,65 @@
+# Off-site Postgres backups for one CNPG Cluster: continuous WAL archiving
+# plus a daily base backup to Cloudflare R2, through the Barman Cloud plugin
+# (apps/system/storage/cloudnative-pg). Point-in-time recovery to any moment
+# in the last 14 days.
+#
+# Use it from an app's kustomization that holds exactly ONE CNPG Cluster:
+#
+#   components:
+#     - ../../../blueprints/components/cnpg-backup-r2
+#
+# What it adds to that namespace:
+#   objectstore.yaml     ObjectStore `r2`: the bucket, the credentials, the
+#                        retention. Objects land under s3://ykube-postgres/<cluster>/.
+#   externalsecret.yaml  Secret `cnpg-r2` from Vault kv/backup/postgres.
+#   scheduledbackup.yaml ScheduledBackup `daily` (03:00), cluster name filled
+#                        in from the Cluster below.
+#   a patch on the Cluster that makes the plugin its WAL archiver.
+#
+# Turning it on restarts each instance once (the plugin injects a sidecar;
+# CNPG rolls the replica first, then switches over). Expect one short blip.
+#
+# WAL archiving is not best effort: if R2 is unreachable or the credentials
+# are wrong, Postgres keeps every WAL segment on the primary's volume until
+# archiving works again. CNPGWALArchivingFailing (kube-prometheus-stack
+# platform-alerts.yaml) fires long before that fills the disk.
+#
+# Platform namespaces only: the Secret comes through vault-backend, which
+# refuses tenant namespaces. Tenants back up to their own bucket with their
+# own ObjectStore (bootstrap/BACKUPS.md, "Tenants").
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - objectstore.yaml
+  - externalsecret.yaml
+  - scheduledbackup.yaml
+
+patches:
+  - target:
+      group: postgresql.cnpg.io
+      kind: Cluster
+    patch: |
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: any
+      spec:
+        plugins:
+          - name: barman-cloud.cloudnative-pg.io
+            isWALArchiver: true
+            parameters:
+              barmanObjectName: r2
+
+replacements:
+  - source:
+      group: postgresql.cnpg.io
+      kind: Cluster
+      fieldPath: metadata.name
+    targets:
+      - select:
+          group: postgresql.cnpg.io
+          kind: ScheduledBackup
+          name: daily
+        fieldPaths:
+          - spec.cluster.name

@@ -1,0 +1,72 @@
+{{- /*
+The tenant's AppProject: what Argo CD will deploy from the tenant's repo, and
+as whom.
+
+  - sourceRepos / destinations: only the tenant's repo, only its namespaces.
+  - destinationServiceAccounts: every sync and prune runs AS that namespace's
+    `deployer` (templates/deployer.yaml), so Kubernetes RBAC is the main
+    wall. No catch-all entry: a destination without a deployer fails.
+  - clusterResourceWhitelist / namespaceResourceBlacklist: the same boundary
+    again at Argo's level, for defence in depth. FIXED here, not a value, and
+    checked by the `tenant-appprojects` admission policy
+    (apps/system/security/tenants/admission-policy.yaml).
+
+Reasons for each blacklisted kind: root/projects/tenant-boundary.yaml (kept for
+the morel project until it moves into this chart).
+*/ -}}
+{{- $namespaces := include "tenant.namespaces" . | fromJsonArray }}
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: {{ .Values.name }}
+  namespace: argocd
+  labels:
+    {{- include "tenant.labels" . | nindent 4 }}
+    # Rendered by this chart: the admission policy enforces impersonation-only
+    # rules (no controller fallback) on projects carrying this label.
+    ykube.urosevicvuk.dev/envelope: chart
+  annotations:
+    {{- include "tenant.wave" "0" | nindent 4 }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: {{ .Values.description | default (printf "Tenant %s" .Values.name) | quote }}
+  sourceRepos:
+    - {{ .Values.repo.url }}
+  destinations:
+    {{- range $namespaces }}
+    - server: https://kubernetes.default.svc
+      namespace: {{ .name }}
+    {{- end }}
+  destinationServiceAccounts:
+    {{- range $namespaces }}
+    - server: https://kubernetes.default.svc
+      namespace: {{ .name }}
+      defaultServiceAccount: deployer
+    {{- end }}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  namespaceResourceBlacklist:
+    - {group: gateway.networking.k8s.io, kind: Gateway}
+    - {group: gateway.networking.k8s.io, kind: ListenerSet}
+    - {group: gateway.networking.x-k8s.io, kind: XListenerSet}
+    - {group: networking.k8s.io, kind: Ingress}
+    - {group: '', kind: Endpoints}
+    - {group: discovery.k8s.io, kind: EndpointSlice}
+    - {group: '', kind: ResourceQuota}
+    - {group: '', kind: LimitRange}
+    - {group: cilium.io, kind: CiliumLocalRedirectPolicy}
+    - {group: cilium.io, kind: CiliumEnvoyConfig}
+    - {group: cilium.io, kind: TracingPolicyNamespaced}
+    - {group: gateway.envoyproxy.io, kind: Backend}
+    - {group: gateway.envoyproxy.io, kind: EnvoyExtensionPolicy}
+    - {group: gateway.envoyproxy.io, kind: EnvoyPatchPolicy}
+    - {group: gateway.envoyproxy.io, kind: EnvoyProxy}
+    - {group: monitoring.coreos.com, kind: ScrapeConfig}
+    - {group: monitoring.coreos.com, kind: Probe}
+    - {group: kyverno.io, kind: '*'}
+    - {group: policies.kyverno.io, kind: '*'}
+  orphanedResources:
+    warn: true

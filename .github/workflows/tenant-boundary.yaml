@@ -1,0 +1,61 @@
+# Proves the tenant boundary on a real (throwaway, kind) API server whenever
+# something it depends on changes: the tenant chart, a tenant file, the
+# guardrails (admission policies, deployer role), or root/ (projects, appsets).
+# The manifests job only proves things render; this one proves that what
+# renders is accepted, and that a tenant can't get out. See
+# blueprints/charts/tenant/tests/run.sh for the cases.
+name: tenant-boundary
+
+on:
+  pull_request:
+    paths:
+      - "blueprints/charts/tenant/**"
+      - "tenants/**"
+      - "apps/system/security/tenants/**"
+      - "root/**"
+      - ".github/workflows/tenant-boundary.yaml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tenant-boundary-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  # Same pins as the manifests job.
+  KUSTOMIZE_VERSION: "5.8.1"
+  HELM_VERSION: "3.20.2"
+  YQ_VERSION: "4.53.2"
+  KIND_VERSION: "0.33.0"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install tools
+        run: |
+          set -euo pipefail
+          cd /tmp
+          curl -sSfL "https://get.helm.sh/helm-v${HELM_VERSION}-linux-amd64.tar.gz" | tar xz
+          sudo install -m755 linux-amd64/helm /usr/local/bin/helm
+          curl -sSfL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${KUSTOMIZE_VERSION}/kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" | tar xz
+          sudo install -m755 kustomize /usr/local/bin/kustomize
+          curl -sSfL "https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}/yq_linux_amd64" -o yq
+          sudo install -m755 yq /usr/local/bin/yq
+          curl -sSfL "https://github.com/kubernetes-sigs/kind/releases/download/v${KIND_VERSION}/kind-linux-amd64" -o kind
+          sudo install -m755 kind /usr/local/bin/kind
+          kind version && helm version --short && kustomize version && yq --version && kubectl version --client
+
+      - name: Lint the tenant chart against every tenant
+        run: |
+          set -euo pipefail
+          for t in tenants/*/tenant.yaml blueprints/charts/tenant/tests/acme.yaml; do
+            helm lint --strict blueprints/charts/tenant -f "$t"
+          done
+
+      - name: Run the boundary tests
+        run: blueprints/charts/tenant/tests/run.sh

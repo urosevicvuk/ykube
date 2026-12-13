@@ -1,0 +1,19 @@
+# A made-up tenant for blueprints/charts/tenant/tests/run.sh: one namespace (acme), a
+# public and a tailnet zone, a private repo, a quota and container defaults,
+# so every template in blueprints/charts/tenant renders at least once. Never deployed.
+name: acme
+description: test tenant (blueprints/charts/tenant/tests)
+repo:
+  url: https://github.com/example/acme-infra
+  credentials: argocd/repos/acme-infra
+domains:
+  - zone: acme.example
+    gateways: [external, internal]
+quota:
+  requests.cpu: "2"
+  requests.memory: 4Gi
+  limits.memory: 6Gi
+  ceph-block-ssd.storageclass.storage.k8s.io/requests.storage: "0"
+limitRange:
+  defaultRequest: {cpu: 50m, memory: 64Mi}
+  default: {memory: 256Mi}

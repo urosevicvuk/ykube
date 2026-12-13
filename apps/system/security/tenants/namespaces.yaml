@@ -1,13 +1,14 @@
 # Tenant namespaces. The tenant's AppProject can't create or change Namespace
 # objects, so these labels are the platform's word, not the tenant's:
 #
-#   ykube.dev/tenant          which tenant owns it. Drives the Gateway listeners,
-#                             the tenant's ClusterSecretStore and the Service
-#                             admission policy.
-#   ykube.urosevicvuk.dev/tenant  the same, under a domain we own (label
-#                             prefixes should be one): added here first, so the
-#                             namespaces carry both while everything else
-#                             switches over; ykube.dev/tenant then goes away.
+#   ykube.urosevicvuk.dev/tenant  which tenant owns it. Drives the Gateway
+#                             listeners, the tenant's ClusterSecretStore and the
+#                             admission policies. (A label prefix should be a
+#                             domain we own; this replaced ykube.dev/tenant.)
+#   ykube.dev/tenant          the old key, nothing reads it any more. Kept until
+#                             morel moves into the tenant chart, so no namespace
+#                             is ever without a key while the readers switch
+#                             over; the chart's namespaces carry only the new one.
 #   pod-security.*            baseline enforced (the cluster default, written
 #                             out so it can't be overridden), restricted audited
 #                             and warned.

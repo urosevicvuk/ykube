@@ -1,10 +1,10 @@
-# Admission rules for tenant namespaces (labelled `ykube.dev/tenant`).
+# Admission rules for tenant namespaces (labelled `ykube.urosevicvuk.dev/tenant`).
 # Native ValidatingAdmissionPolicies (CEL in the API server), so no extra
 # component and nothing in the request path that can be down. They bind to
 # tenant namespaces only and never touch our own apps.
 #
 # Why admission and not just the AppProject: the AppProject
-# (projects/tenant-boundary.yaml) only filters what Argo CD applies from the
+# (root/projects/tenant-boundary.yaml) only filters what Argo CD applies from the
 # tenant's repo. A tenant pod whose ServiceAccount was given RBAC in its own
 # namespace (an operator, a CI runner) talks to the API directly, and Argo is
 # not in that path. These policies hold whoever asks.
@@ -51,12 +51,12 @@ spec:
   matchResources:
     namespaceSelector:
       matchExpressions:
-        - key: ykube.dev/tenant
+        - key: ykube.urosevicvuk.dev/tenant
           operator: Exists
 ---
 # --- 2. Reserved kinds ------------------------------------------------------
 # The kinds the tenant AppProject blacklists because they reach past the
-# namespace (reasons next to each in projects/tenant-boundary.yaml), held at
+# namespace (reasons next to each in root/projects/tenant-boundary.yaml), held at
 # the API too. Written in a tenant namespace only by:
 #   - Argo CD's application controller: our tenants app will set
 #     ResourceQuotas/LimitRanges here; a TENANT Application asking for one of
@@ -112,7 +112,7 @@ spec:
         request.userInfo.username == 'system:kube-controller-manager' ||
         request.userInfo.username.startsWith('system:serviceaccount:kube-system:') ||
         (has(request.userInfo.groups) && 'system:masters' in request.userInfo.groups)
-      messageExpression: "'In tenant namespaces, ' + request.resource.resource + ' are reserved for the platform (see projects/tenant-boundary.yaml).'"
+      messageExpression: "'In tenant namespaces, ' + request.resource.resource + ' are reserved for the platform (see root/projects/tenant-boundary.yaml).'"
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -124,7 +124,7 @@ spec:
   matchResources:
     namespaceSelector:
       matchExpressions:
-        - key: ykube.dev/tenant
+        - key: ykube.urosevicvuk.dev/tenant
           operator: Exists
 ---
 # --- 3. Pods can't jump the queue -------------------------------------------
@@ -160,5 +160,99 @@ spec:
   matchResources:
     namespaceSelector:
       matchExpressions:
-        - key: ykube.dev/tenant
+        - key: ykube.urosevicvuk.dev/tenant
+          operator: Exists
+---
+# --- 4. Tenant AppProjects stay bounded -------------------------------------
+# Whatever renders a tenant's AppProject (blueprints/charts/tenant, or root/projects/morel.yaml
+# until morel moves into the chart), the API server checks the result, so a
+# template bug or a hand edit can't widen a tenant:
+#   - no cluster-scoped kinds,
+#   - every kind the boundary reserves is still blacklisted,
+#   - destinations only in the tenant's own namespaces (<tenant>, <tenant>-*),
+#   - no Applications from other namespaces (apps-in-any-namespace),
+#   - chart-rendered projects (label ykube.urosevicvuk.dev/envelope=chart) deploy ONLY
+#     through impersonation, as a ServiceAccount in the destination namespace:
+#     no namespace-qualified SA (e.g. argocd:argocd-application-controller,
+#     which is cluster-admin) and no wildcard destination.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: tenant-appprojects
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [argoproj.io]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["appprojects"]
+  variables:
+    - name: tenant
+      expression: object.metadata.name
+    - name: blacklist
+      expression: >-
+        has(object.spec.namespaceResourceBlacklist) ? object.spec.namespaceResourceBlacklist : []
+    - name: required
+      expression: >-
+        [
+          ['gateway.networking.k8s.io', 'Gateway'],
+          ['gateway.networking.k8s.io', 'ListenerSet'],
+          ['gateway.networking.x-k8s.io', 'XListenerSet'],
+          ['networking.k8s.io', 'Ingress'],
+          ['', 'Endpoints'],
+          ['discovery.k8s.io', 'EndpointSlice'],
+          ['', 'ResourceQuota'],
+          ['', 'LimitRange'],
+          ['cilium.io', 'CiliumLocalRedirectPolicy'],
+          ['cilium.io', 'CiliumEnvoyConfig'],
+          ['cilium.io', 'TracingPolicyNamespaced'],
+          ['gateway.envoyproxy.io', 'Backend'],
+          ['gateway.envoyproxy.io', 'EnvoyExtensionPolicy'],
+          ['gateway.envoyproxy.io', 'EnvoyPatchPolicy'],
+          ['gateway.envoyproxy.io', 'EnvoyProxy'],
+          ['monitoring.coreos.com', 'ScrapeConfig'],
+          ['monitoring.coreos.com', 'Probe'],
+          ['kyverno.io', '*'],
+          ['policies.kyverno.io', '*']
+        ]
+    - name: chartRendered
+      expression: >-
+        has(object.metadata.labels) && 'ykube.urosevicvuk.dev/envelope' in object.metadata.labels
+  validations:
+    - expression: >-
+        !has(object.spec.clusterResourceWhitelist) || size(object.spec.clusterResourceWhitelist) == 0
+      message: "Tenant AppProjects may not allow cluster-scoped kinds (clusterResourceWhitelist must be empty)."
+    - expression: >-
+        variables.required.all(r, variables.blacklist.exists(b,
+          (has(b.group) ? b.group : '') == r[0] && b.kind == r[1]))
+      messageExpression: >-
+        'Tenant AppProject ' + variables.tenant + ' must blacklist every reserved kind: ' +
+        variables.required.filter(r, !variables.blacklist.exists(b,
+          (has(b.group) ? b.group : '') == r[0] && b.kind == r[1])).map(r, r[0] + '/' + r[1]).join(', ') + ' missing.'
+    - expression: >-
+        has(object.spec.destinations) && object.spec.destinations.all(d,
+          has(d.namespace) && (d.namespace == variables.tenant || d.namespace.startsWith(variables.tenant + '-')))
+      message: "Tenant AppProjects may only deploy into the tenant's own namespaces (<tenant> or <tenant>-*)."
+    - expression: >-
+        !has(object.spec.sourceNamespaces) || size(object.spec.sourceNamespaces) == 0
+      message: "Tenant AppProjects may not take Applications from other namespaces (sourceNamespaces)."
+    - expression: >-
+        !variables.chartRendered || (
+          has(object.spec.destinationServiceAccounts) && size(object.spec.destinationServiceAccounts) > 0 &&
+          object.spec.destinationServiceAccounts.all(s,
+            !s.defaultServiceAccount.contains(':') && has(s.namespace) && !s.namespace.contains('*')))
+      message: "Chart-rendered tenant AppProjects must deploy as a ServiceAccount in each destination namespace: no namespace-qualified ServiceAccount, no wildcard."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: tenant-appprojects
+spec:
+  policyName: tenant-appprojects
+  validationActions: [Deny]
+  matchResources:
+    objectSelector:
+      matchExpressions:
+        - key: ykube.urosevicvuk.dev/tenant
           operator: Exists

@@ -1,0 +1,85 @@
+{{- /*
+The tenant's domains.
+
+Per zone, a wildcard Certificate (apex + *.zone) from the namespaced Issuer
+letsencrypt-prod in envoy-gateway-system: only that namespace can use our
+Cloudflare token, so a tenant can never mint certificates itself.
+
+Per gateway, one ListenerSet `<tenant>-<gateway>` attached to the shared
+Gateway (gateway-external = public via the Cloudflare tunnel, gateway-internal
+= tailnet), with an apex and a wildcard listener per zone. Its listeners
+accept routes ONLY from this tenant's namespaces.
+
+The tenant's HTTPRoutes attach to the ListenerSet, not to the Gateway (a
+route on the Gateway never reaches ListenerSet listeners):
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: <tenant>-external
+      namespace: envoy-gateway-system
+external-dns follows the ListenerSet to its Gateway for the DNS target.
+*/ -}}
+{{- $byGateway := dict }}
+{{- range .Values.domains }}
+{{- $zone := .zone }}
+{{- range .gateways }}
+{{- $_ := set $byGateway . (append (get $byGateway . | default list) $zone) }}
+{{- end }}
+{{- end }}
+{{- range .Values.domains }}
+{{- $slug := include "tenant.slug" .zone }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-{{ $slug }}
+  namespace: envoy-gateway-system
+  labels:
+    {{- include "tenant.labels" $ | nindent 4 }}
+spec:
+  secretName: wildcard-{{ $slug }}-tls
+  issuerRef:
+    name: letsencrypt-prod
+    kind: Issuer
+  commonName: '*.{{ .zone }}'
+  dnsNames:
+    - {{ .zone }}
+    - '*.{{ .zone }}'
+{{- end }}
+{{- range $gateway := keys $byGateway | sortAlpha }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: {{ $.Values.name }}-{{ $gateway }}
+  namespace: envoy-gateway-system
+  labels:
+    {{- include "tenant.labels" $ | nindent 4 }}
+spec:
+  parentRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: gateway-{{ $gateway }}
+  listeners:
+    {{- range $zone := get $byGateway $gateway }}
+    {{- $slug := include "tenant.slug" $zone }}
+    {{- range $listener := list (dict "name" $slug "host" $zone) (dict "name" (printf "%s-wildcard" $slug) "host" (printf "*.%s" $zone)) }}
+    - name: {{ $listener.name }}
+      protocol: HTTPS
+      port: 443
+      hostname: {{ $listener.host | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: wildcard-{{ $slug }}-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              ykube.urosevicvuk.dev/tenant: {{ $.Values.name }}
+    {{- end }}
+    {{- end }}
+{{- end }}

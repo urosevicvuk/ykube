@@ -22,6 +22,12 @@ provider:
 extraArgs:
   - --cloudflare-proxied
 
+# Follow HTTPRoutes that attach to a ListenerSet (tenant zones, rendered by
+# blueprints/charts/tenant) through to its Gateway for the DNS target. Without it a
+# tenant route would get no record. ListenerSets carry no target annotation,
+# so the Gateway's (the tunnel CNAME on gateway-external) applies.
+enableGatewayListenerSets: true
+
 sources:
   - gateway-httproute
   - service

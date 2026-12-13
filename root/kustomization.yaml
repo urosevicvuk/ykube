@@ -1,7 +1,8 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 # root/ is the app-of-apps source: it renders the argo-cd chart (self-managed)
-# plus all AppProjects and ApplicationSets. The root Application points here, so
+# plus the platform AppProjects and ApplicationSets (tenant projects and appsets
+# come from blueprints/charts/tenant, via appsets/tenants.yaml). The root Application points here, so
 # argocd takes itself over from the TF stage 05 seed install on first reconcile.
 namespace: argocd
 
@@ -10,18 +11,15 @@ resources:
   - httproute.yaml
   - argocd-webhook-secret.yaml
   - infra-repos/morel-infra-repo.yaml
-  - ../projects/system.yaml
-  - ../projects/homelab.yaml
-  - ../projects/morel.yaml
-  - ../projects/eko-servis.yaml
-  - ../projects/ofnir.yaml
-  - ../projects/raf.yaml
-  - ../appsets/system.yaml
-  - ../appsets/homelab.yaml
-  - ../appsets/morel.yaml
-  - ../appsets/eko-servis.yaml
-  - ../appsets/ofnir.yaml
-  - ../appsets/raf.yaml
+  - projects/default.yaml
+  - projects/system.yaml
+  - projects/homelab.yaml
+  - projects/morel.yaml
+  - projects/tenant-onboarding.yaml
+  - appsets/system.yaml
+  - appsets/homelab.yaml
+  - appsets/morel.yaml
+  - appsets/tenants.yaml
 
 helmCharts:
   - name: argo-cd
@@ -33,10 +31,10 @@ helmCharts:
     includeCRDs: true
 
 # The tenant boundary, defined once for every tenant AppProject (selected by
-# its `ykube.dev/tenant` label). See projects/tenant-boundary.yaml.
+# its `ykube.urosevicvuk.dev/tenant` label). See projects/tenant-boundary.yaml.
 patches:
-  - path: ../projects/tenant-boundary.yaml
+  - path: projects/tenant-boundary.yaml
     target:
       group: argoproj.io
       kind: AppProject
-      labelSelector: ykube.dev/tenant
+      labelSelector: ykube.urosevicvuk.dev/tenant
