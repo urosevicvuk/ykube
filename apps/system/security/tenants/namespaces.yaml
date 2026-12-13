@@ -4,6 +4,10 @@
 #   ykube.dev/tenant          which tenant owns it. Drives the Gateway listeners,
 #                             the tenant's ClusterSecretStore and the Service
 #                             admission policy.
+#   ykube.urosevicvuk.dev/tenant  the same, under a domain we own (label
+#                             prefixes should be one): added here first, so the
+#                             namespaces carry both while everything else
+#                             switches over; ykube.dev/tenant then goes away.
 #   pod-security.*            baseline enforced (the cluster default, written
 #                             out so it can't be overridden), restricted audited
 #                             and warned.
@@ -17,6 +21,7 @@ metadata:
   name: morel-system
   labels:
     ykube.dev/tenant: morel
+    ykube.urosevicvuk.dev/tenant: morel
     pod-security.kubernetes.io/enforce: baseline
     pod-security.kubernetes.io/audit: restricted
     pod-security.kubernetes.io/warn: restricted
@@ -29,6 +34,7 @@ metadata:
   name: morel-website
   labels:
     ykube.dev/tenant: morel
+    ykube.urosevicvuk.dev/tenant: morel
     pod-security.kubernetes.io/enforce: baseline
     pod-security.kubernetes.io/audit: restricted
     pod-security.kubernetes.io/warn: restricted
