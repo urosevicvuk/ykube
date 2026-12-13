@@ -5,15 +5,21 @@ irreplaceable**. Bulk data is deliberately not backed up: the Immich library,
 OpenCloud, Harbor's image blobs, Prometheus/Loki/Tempo. Those rely on Ceph's
 replicas only; losing the cluster loses them.
 
+No PVC is backed up either. Checked 2026-12-13: n8n's encryption key comes
+from Vault and its data lives in Postgres, Forgejo hosts no repositories yet,
+and Vaultwarden's volume holds only `rsa_key.pem` (losing it logs everyone
+out, nothing more) and an icon cache. Revisit when that changes (Forgejo
+hosting original repos, Vaultwarden attachments): VolSync with restic, from
+the `ceph-block` CSI snapshots, is the intended tool.
+
 | What | How | Bucket | Schedule | Kept |
 |---|---|---|---|---|
 | Postgres (all 8 platform CNPG clusters) | Barman Cloud plugin: WAL archiving + base backup | `ykube-postgres` | WAL continuously, base 03:00 UTC | 14 days, point-in-time |
-| Vaultwarden, n8n, Forgejo PVCs | VolSync → restic, from a CSI snapshot | `ykube-volsync` | 03:15 / 03:25 / 03:35 | 7 daily, 4 weekly, 3 monthly |
 | Vault | CronJob: Raft snapshot → rclone | `ykube-vault` | 02:00 UTC | R2 lifecycle rule (30 days) |
 | etcd | RKE2's built-in snapshots (ynix) | `ykube-etcd` | every 6 h | 28 (RKE2) |
 
-Measured 2026-12-12: the nine databases total ~515 MB, and the three PVCs a
-few MB. Everything together stays well inside R2's free 10 GB-month, and R2
+Measured 2026-12-12: the nine databases total ~515 MB. Everything together
+stays well inside R2's free 10 GB-month, and R2
 charges nothing for egress, so a restore costs nothing either.
 
 Where the pieces live:
@@ -21,9 +27,6 @@ Where the pieces live:
 - `components/cnpg-backup-r2/`: the ObjectStore, credentials, ScheduledBackup
   and Cluster patch, pulled into each app with `components:`.
 - `apps/system/storage/cloudnative-pg/`: the Barman Cloud plugin.
-- `apps/system/storage/volsync/` (operator) and `backup.yaml` next to each app.
-- `apps/system/storage/rook-ceph/`: RBD snapshots + the `ceph-block`
-  VolumeSnapshotClass that VolSync uses.
 - `apps/system/security/vault/snapshot-cronjob.yaml` + `seed/rke2/scripts/08-vault-snapshots.sh`.
 - Alerts: `backups` group in `kube-prometheus-stack/platform-alerts.yaml`.
 
@@ -35,12 +38,12 @@ be right **before** Argo syncs the Postgres changes.
 
 ### 1. Cloudflare R2
 
-1. **Buckets**: `ykube-postgres`, `ykube-volsync`, `ykube-vault`, `ykube-etcd`
+1. **Buckets**: `ykube-postgres`, `ykube-vault`, `ykube-etcd`
    (location hint: Eastern Europe, or whatever is closest).
 2. **API token** (R2 → Manage API tokens → Create): permission *Object Read &
-   Write*, *Apply to specific buckets only* → the four buckets. One token for
+   Write*, *Apply to specific buckets only* → the three buckets. One token for
    all of them (what runs here): its Access Key ID and Secret Access Key go
-   into all three `backup/*` paths in Vault and the etcd config, and Bitwarden
+   into both `backup/*` paths in Vault and the etcd config, and Bitwarden
    (shown once). It lands in a Secret in every namespace with a backed-up
    Postgres, and from any of them it can delete every backup, which is what
    the bucket locks (5.) are for. One token per bucket instead narrows a leak
@@ -51,30 +54,24 @@ be right **before** Argo syncs the Postgres changes.
    nothing else manages retention:
    - `ykube-vault`: delete objects after 30 days.
    - `ykube-etcd`: delete after 60 days (a safety net; RKE2 prunes to 28 itself).
-   - **Not** on `ykube-postgres` or `ykube-volsync`: Barman and restic manage
-     their own retention, and a lifecycle rule deleting their files breaks the
-     backup chains.
+   - **Not** on `ykube-postgres`: Barman manages its own retention, and a
+     lifecycle rule deleting its files breaks the backup chain.
 5. **Bucket lock**, so a stolen token can't wipe recent backups: `ykube-vault` 7 days, `ykube-etcd` 3 days (shorter than
-   RKE2's own pruning, which would otherwise fail). Not on `ykube-volsync`:
-   restic's prune rewrites recent pack files.
+   RKE2's own pruning, which would otherwise fail).
 
 ### 2. Vault
 
-`task -d seed/rke2 vault:secrets` prompts for the three `backup/*` paths
+`task -d seed/rke2 vault:secrets` prompts for the two `backup/*` paths
 (it skips anything already set). Or by hand:
 
 ```bash
 vault kv put kv/backup/postgres access-key-id=... secret-access-key=...
-vault kv put kv/backup/volsync  endpoint=https://<account id>.r2.cloudflarestorage.com \
-  access-key-id=... secret-access-key=... restic-password="$(openssl rand -base64 33)"
 vault kv put kv/backup/vault    endpoint=https://<account id>.r2.cloudflarestorage.com \
   access-key-id=... secret-access-key=...
 ```
 
-**Copy the restic password to Bitwarden.** It encrypts every PVC backup;
-without it they are unreadable. (Vault snapshots need the unseal keys from
-`vault-init.json`, also in Bitwarden; Postgres backups are plain, protected by
-the bucket's token.)
+Vault snapshots need the unseal keys from `vault-init.json` (Bitwarden);
+Postgres backups are plain, protected by the bucket's token.
 
 Then the Vault role for the snapshot CronJob:
 
@@ -85,12 +82,12 @@ task -d seed/rke2 vault:snapshots
 ### 3. The one literal in Git
 
 `components/cnpg-backup-r2/objectstore.yaml` carries the account ID in
-`endpointURL` (VolSync and the Vault job read the endpoint from Vault; the
+`endpointURL` (the Vault job reads the endpoint from Vault; the
 ObjectStore CRD can't). A new Cloudflare account means changing it there.
 
 ### 4. Merge and check
 
-Argo syncs the plugin and VolSync first (system apps), then the apps. Each
+Argo syncs the plugin first (a system app), then the apps. Each
 CNPG cluster restarts once (replica, then a switchover) when the plugin
 sidecar is injected.
 
@@ -103,13 +100,11 @@ kubectl -n immich get cluster immich-pg -o jsonpath='{.status.conditions[?(@.typ
 kubectl -n vault create job --from=cronjob/vault-snapshot vault-snapshot-test
 kubectl -n vault logs -f job/vault-snapshot-test -c upload
 
-# VolSync: last sync time and result per PVC
-kubectl get replicationsources -A
 ```
 
 Failures alert through ntfy: `CNPGWALArchivingFailing` (critical),
 `CNPGBackupTooOld`, `CNPGBackupFailed`, `VaultSnapshotMissing`, and the
-default `KubeJobFailed` for a failed VolSync mover or snapshot Job.
+default `KubeJobFailed` for a failed snapshot Job.
 
 ## etcd (ynix)
 
@@ -180,32 +175,6 @@ spec:
 (The component's patch sets `plugins` without a `serverName`; during a restore
 put the full block in the Cluster and drop the component until done, or patch
 `serverName` in.)
-
-### A PVC (VolSync)
-
-Scale the app to zero, then restore into its PVC:
-
-```yaml
-apiVersion: volsync.backube/v1alpha1
-kind: ReplicationDestination
-metadata:
-  name: vaultwarden-restore
-  namespace: vaultwarden
-spec:
-  trigger:
-    manual: restore-1
-  restic:
-    repository: vaultwarden-restic
-    destinationPVC: vaultwarden-data-vaultwarden-0
-    copyMethod: Direct
-    # restoreAsOf: "2026-12-10T00:00:00Z"   # newest snapshot before this time
-    moverSecurityContext:
-      runAsUser: 0
-      runAsGroup: 0
-```
-
-Wait for `.status.lastSyncTime`, delete the ReplicationDestination, scale the
-app back up.
 
 ### Vault
 

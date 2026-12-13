@@ -247,7 +247,7 @@ cephFileSystems: []
 # VolumeSnapshotClass for RBD (driver rook-ceph.rbd.csi.ceph.com, which has
 # snapshotPolicy: volumeSnapshot in csi-drivers-values.yaml). One class serves
 # all three block pools: an RBD snapshot always lives in its image's pool.
-# Used by VolSync to back up a point-in-time copy instead of a live volume.
+# For point-in-time copies of a PVC, e.g. by hand before a risky upgrade.
 cephBlockPoolsVolumeSnapshotClass:
   enabled: true
   name: ceph-block

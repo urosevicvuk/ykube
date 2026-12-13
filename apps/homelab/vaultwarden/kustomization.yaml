@@ -7,7 +7,6 @@ resources:
   - cnpg-cluster.yaml
   - secrets.yaml
   - httproute.yaml
-  - backup.yaml
 
 # Postgres backups to R2: WAL archiving + daily base backup (see the component).
 components:

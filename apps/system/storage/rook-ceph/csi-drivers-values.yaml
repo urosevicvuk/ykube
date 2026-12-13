@@ -28,9 +28,8 @@ drivers:
     # Set snapshotPolicy to enable snapshot/group snapshot support.
     # If unset/none, the csi-snapshotter sidecar is not deployed.
     # Valid values: none, volumeSnapshot, volumeGroupSnapshot.
-    # ykube: on, for VolSync (apps/system/storage/volsync), which snapshots a
-    # PVC and backs up the snapshot instead of the live volume. The class is
-    # `ceph-block` (cluster-values.yaml, cephBlockPoolsVolumeSnapshotClass).
+    # ykube: on, so PVCs can be snapshotted. The class is `ceph-block`
+    # (cluster-values.yaml, cephBlockPoolsVolumeSnapshotClass).
     snapshotPolicy: volumeSnapshot
   cephfs:
     enabled: true
