@@ -18,6 +18,9 @@ on:
     paths:
       - "apps/**"
       - "root/**"
+      - "projects/**"
+      - "appsets/**"
+      - "components/**"
       - ".github/workflows/manifests.yaml"
 
 permissions:
@@ -69,11 +72,23 @@ jobs:
           BASE="$(git merge-base "origin/${{ github.base_ref }}" HEAD)"
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
 
-          # Map each changed file to the nearest ancestor dir holding a
-          # kustomization.yaml -- that is the unit ArgoCD renders.
-          # apps/archive/** is skipped: no AppSet generator points at it.
-          git diff --name-only "$BASE" HEAD -- apps root | while read -r f; do
-            case "$f" in apps/archive/*) continue ;; esac
+          # Map each changed file to the units ArgoCD renders:
+          #   apps/**, root/**   the nearest ancestor dir holding a
+          #                      kustomization.yaml (apps/archive/** skipped:
+          #                      no AppSet generator points at it).
+          #   projects/**, appsets/**  root (it includes them).
+          #   components/<name>/**     every app whose kustomization uses that
+          #                      component (a Component can't be built alone).
+          git diff --name-only "$BASE" HEAD -- apps root projects appsets components | while read -r f; do
+            case "$f" in
+              apps/archive/*) continue ;;
+              projects/*|appsets/*) echo root; continue ;;
+              components/*)
+                c="$(echo "$f" | cut -d/ -f2)"
+                grep -rlE --include=kustomization.yaml "components/${c}\$" apps root \
+                  | xargs -r -n1 dirname
+                continue ;;
+            esac
             d="$(dirname "$f")"
             while [ "$d" != "." ] && [ "$d" != "/" ]; do
               if [ -f "$d/kustomization.yaml" ]; then echo "$d"; break; fi

@@ -45,12 +45,12 @@ applied imperatively after the initial bootstrap.
 ```
 ykube/
 ├── root/                     # app-of-apps source: argo-cd chart + aggregator + argocd HTTPRoute
-├── projects/                 # 6 AppProjects
+├── projects/                 # 6 AppProjects + tenant-boundary.yaml (what every tenant may deploy)
 ├── appsets/                  # 6 ApplicationSets
 ├── apps/
 │   ├── system/               # cluster plumbing + shared services (one AppProject, one AppSet)
 │   │   ├── security/         # vault, external-secrets, authentik, kyverno, tenants (tenant boundary)
-│   │   ├── storage/          # rook-ceph (block + S3), cloudnative-pg, dragonfly-operator
+│   │   ├── storage/          # rook-ceph (block + S3), cloudnative-pg (+ barman plugin), dragonfly-operator, volsync
 │   │   ├── networking/       # cilium (+ cluster-policies), cert-manager, external-dns, cloudflared, envoy (+ gateway-external, gateway-internal), tailscale-operator
 │   │   ├── platform/         # harbor, forgejo (argo-workflows, argo-events deferred)
 │   │   └── observability/    # kube-prometheus-stack, loki, alloy
@@ -59,6 +59,8 @@ ykube/
 │   ├── eko-servis/           # eko-servis tenant (no domain yet)
 │   ├── ofnir/                # ofnir.dev tenant (placeholder)
 │   └── raf/                  # raf-project.com tenant (school projects)
+├── components/               # kustomize Components shared by apps (cnpg-backup-r2)
+├── docs/                     # backups.md: what goes to R2, wiring, restore
 ├── seed/rke2/                # RKE2 cluster bootstrap (Taskfile stages 00-05) + PLAN.md
 ├── seed/k3s/                 # current k3s/firelink (NixOS) bootstrap, until the migration
 ├── seed/talos/               # abandoned Talos+Proxmox design, to be deleted

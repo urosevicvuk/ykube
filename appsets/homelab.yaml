@@ -4,6 +4,13 @@ metadata:
   name: homelab
   namespace: argocd
 spec:
+  # Removing an app dir (or this AppSet) deletes the Application but leaves
+  # everything it deployed running: no resources-finalizer on the generated
+  # Applications. A rename or a bad generator result must never cascade into
+  # deleted namespaces, PVCs and databases. Clean up by hand after a real
+  # removal: kubectl delete ns <name>.
+  syncPolicy:
+    preserveResourcesOnDeletion: true
   generators:
     - git:
         repoURL: https://github.com/urosevicvuk/ykube
@@ -13,8 +20,6 @@ spec:
   template:
     metadata:
       name: 'homelab-{{path.basename}}'
-      finalizers:
-        - resources-finalizer.argocd.argoproj.io
     spec:
       project: homelab
       source:

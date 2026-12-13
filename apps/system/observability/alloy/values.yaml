@@ -95,8 +95,8 @@ alloy:
 
       // === OTLP receivers for app traces (and Faro from the browser) ===
       // App services point OTEL_EXPORTER_OTLP_ENDPOINT at
-      // http://alloy.alloy.svc:4317 (kube-side) and Faro pushes to the
-      // externally-exposed HTTP endpoint (port 4318 via HTTPRoute).
+      // http://alloy.alloy.svc:4317 (kube-side). Port 4318 is also on the
+      // tailnet as otel.urosevicvuk.dev (httproute-otlp.yaml), not public.
       otelcol.receiver.otlp "default" {
         grpc {
           endpoint = "0.0.0.0:4317"

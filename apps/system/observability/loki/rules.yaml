@@ -1,15 +1,15 @@
-# Loki ruler rules.
+# Loki ruler rules: alerts only logs can raise. Everything a metric already
+# answers lives in Prometheus instead (kube-prometheus-stack defaultRules has
+# KubePodCrashLooping; OOM kills are ContainerOOMKilled in platform-alerts.yaml).
 #
-# Discovery: the chart ships a `sidecar.rules` watcher (enabled by default)
-# that scans for ConfigMaps with the `loki_rule` label in the loki namespace
-# and drops their contents into the ruler's rules directory. The single-
-# binary Loki then loads them and fires alerts via the alertmanager URL
-# configured in values.yaml `rulerConfig`.
+# Delivery: the chart's rules sidecar (loki-sc-rules) watches ConfigMaps with
+# the `loki_rule` label and writes their keys under /rules, which is the
+# ruler's local storage (values.yaml rulerConfig). Local storage is laid out
+# per Loki tenant: with auth_enabled: false the only tenant is `fake`, hence
+# the target-directory annotation putting these files in /rules/fake/.
 #
-# Loki tenancy: `auth_enabled: false` means a single tenant called `fake`
-# owns everything; the rules file is namespaced under that tenant via the
-# `fake/` subdir (the sidecar lays them out automatically when the key
-# name starts with `<tenant>-`).
+# Check what the ruler has loaded:
+#   kubectl get --raw /api/v1/namespaces/loki/services/loki:3100/proxy/prometheus/api/v1/rules
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -17,20 +17,23 @@ metadata:
   namespace: loki
   labels:
     loki_rule: "true"
+  annotations:
+    k8s-sidecar-target-directory: /rules/fake
 data:
-  # Starter rule set. Add more by appending to this file or shipping
-  # additional ConfigMaps with the same `loki_rule: "true"` label.
-  fake-rules.yaml: |
+  # Add more by appending groups here or shipping more ConfigMaps with the
+  # same label.
+  platform.yaml: |
     groups:
-      - name: pod-fatal
+      - name: pod-logs
         interval: 1m
         rules:
           - alert: PodLoggedFatal
-            # Match any line at FATAL level across any pod, last 5m.
-            # `unwrap` is unused — we just count line occurrences.
+            # FATAL lines from pod logs, last 5m. Kubernetes events go to Loki
+            # too (job loki.source.kubernetes_events) and are excluded: an event
+            # quoting a crashed container's message would count twice.
             expr: |
               sum by (namespace, pod, container) (
-                count_over_time({namespace=~".+"} |~ "(?i)fatal" [5m])
+                count_over_time({namespace=~".+", job!="loki.source.kubernetes_events"} |~ "(?i)fatal" [5m])
               ) > 3
             for: 2m
             labels:
@@ -39,39 +42,20 @@ data:
               summary: "{{ $labels.pod }} logged FATAL repeatedly"
               description: "Pod {{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) logged FATAL {{ $value }} times in 5m."
 
-      - name: pod-oom
+      - name: kubernetes-events
         interval: 1m
         rules:
-          - alert: PodOOMKilledFromEvents
-            # kubernetes-event-exporter ships OOMKilled events as logs with
-            # reason=OOMKilling. Triggers near-instantly after the kubelet
-            # records the event.
+          # Warning events with no metric behind them: failed mounts, image
+          # pulls, scheduling, admission (a refused tenant pod shows up here as
+          # FailedCreate). Event lines are logfmt (`reason=... type=... kind=...`).
+          - alert: KubernetesWarningEventStorm
             expr: |
-              sum by (namespace, kind) (
-                count_over_time(
-                  {source="kubernetes-event-exporter", reason="OOMKilling"} [5m]
-                )
-              ) > 0
-            for: 0m
+              sum by (namespace, reason) (
+                count_over_time({job="loki.source.kubernetes_events"} | logfmt | type="Warning" [15m])
+              ) > 10
+            for: 10m
             labels:
               severity: warning
             annotations:
-              summary: "OOMKilled in {{ $labels.namespace }}"
-              description: "{{ $value }} OOMKilling events in the last 5m for {{ $labels.kind }} in {{ $labels.namespace }}."
-
-      - name: pod-crashlooping
-        interval: 1m
-        rules:
-          - alert: PodCrashLoopBackOffFromEvents
-            expr: |
-              sum by (namespace, reason) (
-                count_over_time(
-                  {source="kubernetes-event-exporter", reason="BackOff"} [10m]
-                )
-              ) > 5
-            for: 5m
-            labels:
-              severity: critical
-            annotations:
-              summary: "CrashLoopBackOff storm in {{ $labels.namespace }}"
-              description: "{{ $value }} BackOff events in the last 10m."
+              summary: "{{ $value }} '{{ $labels.reason }}' warning events in {{ $labels.namespace }} (15m)"
+              description: "Repeated Warning events with reason {{ $labels.reason }} in {{ $labels.namespace }}. Look in Grafana: {job=\"loki.source.kubernetes_events\", namespace=\"{{ $labels.namespace }}\"} | logfmt | type=\"Warning\""

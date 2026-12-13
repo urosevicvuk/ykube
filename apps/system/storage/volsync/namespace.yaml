@@ -1,0 +1,9 @@
+# Only the controller runs here (non-root, read-only root fs, no
+# capabilities); the mover Jobs run in each app's namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: volsync-system
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted

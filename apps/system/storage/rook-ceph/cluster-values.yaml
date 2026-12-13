@@ -244,6 +244,16 @@ cephBlockPools:
 # filesystem here if something genuinely needs ReadWriteMany.
 cephFileSystems: []
 
+# VolumeSnapshotClass for RBD (driver rook-ceph.rbd.csi.ceph.com, which has
+# snapshotPolicy: volumeSnapshot in csi-drivers-values.yaml). One class serves
+# all three block pools: an RBD snapshot always lives in its image's pool.
+# Used by VolSync to back up a point-in-time copy instead of a live volume.
+cephBlockPoolsVolumeSnapshotClass:
+  enabled: true
+  name: ceph-block
+  isDefault: true
+  deletionPolicy: Delete
+
 # S3 object storage (replaces AIStor). Buckets are declarative: an app ships
 # an ObjectBucketClaim with storageClassName: ceph-bucket, and Rook creates
 # the bucket plus a Secret (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY) and a

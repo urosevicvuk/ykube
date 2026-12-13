@@ -127,3 +127,74 @@ spec:
           annotations:
             summary: "ExternalSecret {{ $labels.exported_namespace }}/{{ $labels.name }} failed to sync"
             description: "ExternalSecret {{ $labels.name }} in {{ $labels.exported_namespace }} has been Ready=False for 10m."
+
+    - name: containers
+      rules:
+        # A container killed by the kernel OOM killer: it restarted in the
+        # last 10m and its last termination reason is OOMKilled. (Moved from
+        # a Loki rule that matched labels no log stream had.)
+        - alert: ContainerOOMKilled
+          expr: |
+            (
+              kube_pod_container_status_restarts_total
+                - kube_pod_container_status_restarts_total offset 10m >= 1
+            )
+            and ignoring (reason)
+            min_over_time(kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}[10m]) == 1
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) was OOM-killed"
+            description: "The container hit its memory limit and was killed in the last 10 minutes. Raise the limit or find the leak."
+
+    # Off-site backups (docs/backups.md). A failed VolSync mover or Vault
+    # snapshot Job also fires the default KubeJobFailed.
+    - name: backups
+      rules:
+        # Postgres keeps every WAL segment it can't archive, on the primary's
+        # own volume (the small SSD tier). Left alone, that fills the disk and
+        # stops the database, so this one is critical.
+        - alert: CNPGWALArchivingFailing
+          expr: |
+            cnpg_pg_stat_archiver_last_failed_time > cnpg_pg_stat_archiver_last_archived_time
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Postgres {{ $labels.namespace }}/{{ $labels.pod }} can't archive WAL to R2"
+            description: "The last WAL archive attempt failed and none has succeeded since. WAL is piling up on the primary's volume. Check the plugin-barman sidecar logs: `kubectl -n {{ $labels.namespace }} logs {{ $labels.pod }} -c plugin-barman-cloud`."
+
+        - alert: CNPGBackupTooOld
+          expr: |
+            time() - barman_cloud_cloudnative_pg_io_last_available_backup_timestamp > 30 * 3600
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No base backup of {{ $labels.namespace }}/{{ $labels.pod }} in R2 for 30h"
+            description: "The newest base backup is {{ $value | humanizeDuration }} old (daily ScheduledBackup `daily`). `kubectl -n {{ $labels.namespace }} get backups`."
+
+        - alert: CNPGBackupFailed
+          expr: |
+            barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp > barman_cloud_cloudnative_pg_io_last_available_backup_timestamp
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Last base backup of {{ $labels.namespace }}/{{ $labels.pod }} failed"
+            description: "A base backup failed after the last good one. `kubectl -n {{ $labels.namespace }} get backups`."
+
+        # Measured from the CronJob's creation until the first success, so a
+        # snapshot job that has never worked fires too.
+        - alert: VaultSnapshotMissing
+          expr: |
+            time() - max(
+              kube_cronjob_status_last_successful_time{namespace="vault", cronjob="vault-snapshot"}
+              or kube_cronjob_created{namespace="vault", cronjob="vault-snapshot"}
+            ) > 26 * 3600
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "No successful Vault snapshot to R2 in 26h"
+            description: "CronJob vault/vault-snapshot hasn't succeeded for {{ $value | humanizeDuration }}. `kubectl -n vault logs job/<latest> -c snapshot` / `-c upload`."

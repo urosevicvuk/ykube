@@ -1,0 +1,19 @@
+# Daily base backup. WAL is archived continuously in between, so this only
+# bounds how much WAL a restore has to replay. `immediate` takes the first one
+# as soon as the plugin is wired up, so there's a restore point from day one.
+#
+# spec.cluster.name is filled in by the component's replacement.
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: daily
+spec:
+  # Six fields, seconds first.
+  schedule: "0 0 3 * * *"
+  immediate: true
+  backupOwnerReference: self
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+  cluster:
+    name: set-by-replacement

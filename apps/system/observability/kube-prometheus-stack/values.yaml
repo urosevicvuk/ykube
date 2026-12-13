@@ -22,6 +22,13 @@ prometheus:
     ruleSelectorNilUsesHelmValues: false
     probeSelectorNilUsesHelmValues: false
     scrapeConfigSelectorNilUsesHelmValues: false
+    # Tenants can ship ServiceMonitors/PodMonitors. Without this, one with
+    # `bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token`
+    # pointed at the tenant's own pod would make Prometheus send it its
+    # ServiceAccount token (cluster-wide read). Nothing of ours reads files from
+    # the Prometheus container: credentials come from Secrets instead.
+    arbitraryFSAccessThroughSMs:
+      deny: true
     storageSpec:
       volumeClaimTemplate:
         spec:

@@ -15,6 +15,19 @@ helmCharts:
     valuesFile: values.yaml
     includeCRDs: true
 
+  # Barman Cloud plugin: WAL archiving and base backups to object storage
+  # (R2), replacing the operator's deprecated in-tree barmanObjectStore. Must
+  # run in the operator's namespace, where the operator discovers it. Talks to
+  # the operator over mTLS with certificates from its own self-signed Issuer
+  # (cert-manager). Clusters opt in through components/cnpg-backup-r2.
+  - name: plugin-barman-cloud
+    repo: https://cloudnative-pg.io/charts/
+    version: 0.9.0  # renovate: depName=cloudnative-pg/plugin-barman-cloud
+    releaseName: plugin-barman-cloud
+    namespace: cloudnative-pg
+    valuesFile: plugin-barman-cloud-values.yaml
+    includeCRDs: true
+
 # Stamp recommended k8s labels on every rendered resource.
 # Uses `labels:` (not deprecated `commonLabels:`) with includeSelectors=false so
 # selector matchLabels are untouched — required because Deployment selectors are

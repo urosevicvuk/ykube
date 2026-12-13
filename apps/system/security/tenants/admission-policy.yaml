@@ -1,12 +1,21 @@
-# Services in tenant namespaces stay inside the cluster. Native admission
-# (ValidatingAdmissionPolicy, CEL in the API server), so no extra component;
-# it binds to tenant namespaces only and never touches our own apps.
+# Admission rules for tenant namespaces (labelled `ykube.dev/tenant`).
+# Native ValidatingAdmissionPolicies (CEL in the API server), so no extra
+# component and nothing in the request path that can be down. They bind to
+# tenant namespaces only and never touch our own apps.
 #
-# Each rule closes a way out of the namespace that a tenant's
-# `namespaceResourceWhitelist: *` would otherwise allow:
+# Why admission and not just the AppProject: the AppProject
+# (projects/tenant-boundary.yaml) only filters what Argo CD applies from the
+# tenant's repo. A tenant pod whose ServiceAccount was given RBAC in its own
+# namespace (an operator, a CI runner) talks to the API directly, and Argo is
+# not in that path. These policies hold whoever asks.
+
+# --- 1. Services stay inside the cluster ------------------------------------
 #   - type LoadBalancer: takes an IP from the Cilium LAN pool (ARP-announced on
 #     the office LAN) or, with loadBalancerClass tailscale, a tailnet address.
 #   - type NodePort: a port on every host.
+#   - type ExternalName: a DNS alias to any name, e.g. our internal
+#     `argocd-server.argocd.svc`; routed to from an HTTPRoute on the tenant's
+#     own domain it would publish that service.
 #   - externalIPs: Cilium answers for them and L2-announces them, so a tenant
 #     could claim any LAN address.
 #   - tailscale.com/* annotations: `expose` puts the Service on our tailnet,
@@ -25,8 +34,8 @@ spec:
         operations: ["CREATE", "UPDATE"]
         resources: ["services"]
   validations:
-    - expression: "object.spec.type in ['ClusterIP', 'ExternalName']"
-      message: "Services in tenant namespaces must be ClusterIP (or ExternalName). Publish through an HTTPRoute on gateway-external or gateway-internal."
+    - expression: "object.spec.type == 'ClusterIP'"
+      message: "Services in tenant namespaces must be ClusterIP. Publish through an HTTPRoute on gateway-external or gateway-internal."
     - expression: "!has(object.spec.externalIPs) || size(object.spec.externalIPs) == 0"
       message: "externalIPs are reserved for the platform."
     - expression: "!has(object.metadata.annotations) || object.metadata.annotations.all(k, !k.startsWith('tailscale.com/'))"
@@ -38,6 +47,115 @@ metadata:
   name: tenant-services
 spec:
   policyName: tenant-services
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: ykube.dev/tenant
+          operator: Exists
+---
+# --- 2. Reserved kinds ------------------------------------------------------
+# The kinds the tenant AppProject blacklists because they reach past the
+# namespace (reasons next to each in projects/tenant-boundary.yaml), held at
+# the API too. Written in a tenant namespace only by:
+#   - Argo CD's application controller: our tenants app will set
+#     ResourceQuotas/LimitRanges here; a TENANT Application asking for one of
+#     these is already refused by its AppProject before it gets this far,
+#   - Kubernetes' own controllers (kube-system ServiceAccounts, RKE2 runs the
+#     controller-manager with per-controller ServiceAccounts): EndpointSlices
+#     and Endpoints from Service selectors, namespace cleanup, GC,
+#   - break-glass admins (system:masters, the RKE2 admin kubeconfig).
+# Status subresources aren't matched, so controllers can still report status.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: tenant-reserved-kinds
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["endpoints", "resourcequotas", "limitranges"]
+      - apiGroups: ["discovery.k8s.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["endpointslices"]
+      - apiGroups: ["networking.k8s.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["ingresses"]
+      - apiGroups: ["gateway.networking.k8s.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["gateways", "listenersets"]
+      - apiGroups: ["gateway.networking.x-k8s.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["xlistenersets"]
+      - apiGroups: ["gateway.envoyproxy.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["backends", "envoyextensionpolicies", "envoypatchpolicies", "envoyproxies"]
+      - apiGroups: ["cilium.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["ciliumlocalredirectpolicies", "ciliumenvoyconfigs", "tracingpoliciesnamespaced"]
+      - apiGroups: ["monitoring.coreos.com"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE", "DELETE"]
+        resources: ["scrapeconfigs", "probes"]
+  validations:
+    - expression: >-
+        request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller' ||
+        request.userInfo.username == 'system:kube-controller-manager' ||
+        request.userInfo.username.startsWith('system:serviceaccount:kube-system:') ||
+        (has(request.userInfo.groups) && 'system:masters' in request.userInfo.groups)
+      messageExpression: "'In tenant namespaces, ' + request.resource.resource + ' are reserved for the platform (see projects/tenant-boundary.yaml).'"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: tenant-reserved-kinds
+spec:
+  policyName: tenant-reserved-kinds
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchExpressions:
+        - key: ykube.dev/tenant
+          operator: Exists
+---
+# --- 3. Pods can't jump the queue -------------------------------------------
+# system-node-critical / system-cluster-critical exist in every cluster and
+# any pod may name them: a tenant pod with one preempts (evicts) our own
+# workloads when a node is full, and is the last thing the kubelet evicts
+# under memory pressure. Those classes are for the platform. Pods are created
+# by their controllers, so a refused pod shows up as a FailedCreate event on
+# the ReplicaSet/StatefulSet/Job.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: tenant-pods
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  validations:
+    - expression: "!has(object.spec.priorityClassName) || !object.spec.priorityClassName.startsWith('system-')"
+      message: "system-* PriorityClasses are reserved for the platform."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: tenant-pods
+spec:
+  policyName: tenant-pods
   validationActions: [Deny]
   matchResources:
     namespaceSelector:
