@@ -12,8 +12,8 @@
 #
 # Manifest is the canonical kubectl-apply bundle — single file holds CRD +
 # operator Deployment + RBAC + its own namespace. Pinned to a tag so commits
-# pin to a version; uses URL-based resources (requires `--load-restrictor=
-# LoadRestrictionsNone` which root/values.yaml already sets cluster-wide).
+# pin to a version; a remote URL resource (allowed under kustomize's default
+# load restrictor, which only limits local files).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 

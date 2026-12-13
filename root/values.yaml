@@ -98,10 +98,13 @@ redis-ha:
 configs:
   cm:
     create: true
-    # Required so kustomizations using `helmCharts:` render correctly across the repo.
-    # LoadRestrictionsNone allows the root/ kustomization to reference ../projects/*
-    # and ../appsets/* — by default kustomize forbids cross-directory resource refs.
-    kustomize.buildOptions: "--enable-helm --load-restrictor=LoadRestrictionsNone"
+    # --enable-helm: kustomizations here wrap Helm charts (`helmCharts:`).
+    # No `--load-restrictor=LoadRestrictionsNone`: with the default, a
+    # kustomization may only read files inside its own directory (other
+    # kustomization directories and remote URLs are still fine). That holds
+    # for tenant repos too, which the same repo-server renders: a tenant
+    # kustomization can't read files outside its app folder.
+    kustomize.buildOptions: "--enable-helm"
     application.resourceTrackingMethod: annotation
 
     # Sync impersonation (beta since Argo CD 3.5): every sync and prune runs
