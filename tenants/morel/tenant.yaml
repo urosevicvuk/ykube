@@ -1,0 +1,18 @@
+# morel.rs: company workloads. Manifests in github.com/morelrs/infra (private),
+# one directory per namespace: apps/system -> morel-system, apps/website ->
+# morel-website, each deployed as that namespace's `deployer`.
+#
+# Two namespaces (list mode) because that's how morel already runs. Merging
+# them into one `morel` namespace means moving morel-pg (a Postgres restore
+# from R2): a good first restore drill, later.
+name: morel
+description: morel.rs tenant workloads
+repo:
+  url: https://github.com/morelrs/infra
+  credentials: argocd/repos/morel-infra
+namespaces:
+  - name: system
+  - name: website
+domains:
+  - zone: morel.rs
+    gateways: [external, internal]

@@ -10,9 +10,6 @@ as whom.
     again at Argo's level, for defence in depth. FIXED here, not a value, and
     checked by the `tenant-appprojects` admission policy
     (apps/system/security/tenants/admission-policy.yaml).
-
-Reasons for each blacklisted kind: root/projects/tenant-boundary.yaml (kept for
-the morel project until it moves into this chart).
 */ -}}
 {{- $namespaces := include "tenant.namespaces" . | fromJsonArray }}
 apiVersion: argoproj.io/v1alpha1
@@ -22,9 +19,6 @@ metadata:
   namespace: argocd
   labels:
     {{- include "tenant.labels" . | nindent 4 }}
-    # Rendered by this chart: the admission policy enforces impersonation-only
-    # rules (no controller fallback) on projects carrying this label.
-    ykube.urosevicvuk.dev/envelope: chart
   annotations:
     {{- include "tenant.wave" "0" | nindent 4 }}
   finalizers:
@@ -48,25 +42,56 @@ spec:
   namespaceResourceWhitelist:
     - group: '*'
       kind: '*'
+  # Namespaced kinds that reach past the namespace. The deployer role
+  # (ykube-tenant-deployer) doesn't allow any of them either; this is the same
+  # line at Argo CD's level, so a sync fails with a clear "not permitted in
+  # project" before it ever reaches the API server.
   namespaceResourceBlacklist:
+    # Own Gateways would provision Envoy with our GatewayClasses (eg-internal =
+    # a tailnet address). A ListenerSet adds listeners (hostnames, certs) to
+    # someone else's Gateway: tenants get theirs from the envelope.
     - {group: gateway.networking.k8s.io, kind: Gateway}
     - {group: gateway.networking.k8s.io, kind: ListenerSet}
     - {group: gateway.networking.x-k8s.io, kind: XListenerSet}
+    # Ingress with class `tailscale` = a tailnet service.
     - {group: networking.k8s.io, kind: Ingress}
+    # Hand-written endpoints point a Service at ANY pod IP (vault-0,
+    # argocd-server); an HTTPRoute on the tenant's own domain to that Service
+    # would publish our internal service (CVE-2021-25740). Kubernetes writes
+    # these from the Service's selector; tenants never need to.
     - {group: '', kind: Endpoints}
     - {group: discovery.k8s.io, kind: EndpointSlice}
+    # Budget: set by the envelope (values `quota`, `limitRange`).
     - {group: '', kind: ResourceQuota}
     - {group: '', kind: LimitRange}
+    # A LocalRedirectPolicy with an addressMatcher redirects traffic for an IP
+    # from pods on the node; CiliumEnvoyConfig injects Envoy listeners.
     - {group: cilium.io, kind: CiliumLocalRedirectPolicy}
     - {group: cilium.io, kind: CiliumEnvoyConfig}
+    # Tetragon policies run in the kernel of the shared hosts (and can kill
+    # processes): runtime security is the platform's.
     - {group: cilium.io, kind: TracingPolicyNamespaced}
+    # Envoy Gateway extensions that act inside the SHARED Envoy or route to
+    # arbitrary addresses: Backend (any FQDN/IP, the same hole as hand-written
+    # endpoints), EnvoyExtensionPolicy (Wasm/Lua/ext_proc in our proxy),
+    # EnvoyPatchPolicy (raw xDS), EnvoyProxy (data-plane config). Tenants keep
+    # BackendTrafficPolicy, SecurityPolicy and HTTPRouteFilter.
     - {group: gateway.envoyproxy.io, kind: Backend}
     - {group: gateway.envoyproxy.io, kind: EnvoyExtensionPolicy}
     - {group: gateway.envoyproxy.io, kind: EnvoyPatchPolicy}
     - {group: gateway.envoyproxy.io, kind: EnvoyProxy}
+    # Scrape targets outside the namespace: a ScrapeConfig or Probe can point
+    # Prometheus at any address. ServiceMonitor, PodMonitor and PrometheusRule
+    # stay allowed (and can't read Prometheus's files:
+    # arbitraryFSAccessThroughSMs.deny in kube-prometheus-stack).
     - {group: monitoring.coreos.com, kind: ScrapeConfig}
     - {group: monitoring.coreos.com, kind: Probe}
+    # Kyverno is the platform's: a namespaced PolicyException would exempt the
+    # tenant from the cluster policies, and a namespaced Policy runs with
+    # Kyverno's privileges.
     - {group: kyverno.io, kind: '*'}
     - {group: policies.kyverno.io, kind: '*'}
+  # Anything live in a tenant namespace that Git doesn't declare shows up as a
+  # warning on the Application (kubectl'd leftovers, operator debris).
   orphanedResources:
     warn: true

@@ -34,7 +34,7 @@ env:
   # MUST match argocd-cm's kustomize.buildOptions, or CI renders something other
   # than what ArgoCD will apply and a green tick means nothing. Check with:
   #   kubectl get cm -n argocd argocd-cm -o jsonpath='{.data.kustomize\.buildOptions}'
-  KUSTOMIZE_FLAGS: "--enable-helm --load-restrictor=LoadRestrictionsNone"
+  KUSTOMIZE_FLAGS: "--enable-helm"
   # kustomize + helm are pinned to the versions in flake.nix's devShell so that a
   # local `kustomize build` reproduces CI byte for byte.
   KUSTOMIZE_VERSION: "5.8.1"

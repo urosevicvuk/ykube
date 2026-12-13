@@ -11,7 +11,9 @@ on:
     paths:
       - "blueprints/charts/tenant/**"
       - "tenants/**"
-      - "apps/system/security/tenants/**"
+      # All of apps/: the guardrails, and the platform namespaces the collision
+      # check compares tenants against.
+      - "apps/**"
       - "root/**"
       - ".github/workflows/tenant-boundary.yaml"
 
@@ -56,6 +58,9 @@ jobs:
           for t in tenants/*/tenant.yaml blueprints/charts/tenant/tests/acme.yaml; do
             helm lint --strict blueprints/charts/tenant -f "$t"
           done
+
+      - name: Tenants don't collide with the platform or each other
+        run: blueprints/charts/tenant/tests/collisions.sh
 
       - name: Run the boundary tests
         run: blueprints/charts/tenant/tests/run.sh

@@ -1,7 +1,7 @@
 # Cluster-wide allow rules that the per-namespace default-deny CNPs depend on.
 #
 # Without these, the default-deny CiliumNetworkPolicy in any tenant namespace
-# (e.g. apps/morel/morel/network-policy.yaml) would compose with the system
+# (e.g. a tenant repo's network-policy.yaml) would compose with the system
 # pods' selectors and break DNS / control plane traffic. These CCNPs are the
 # explicit "system services are always allowed" backstop.
 ---

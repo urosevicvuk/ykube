@@ -45,6 +45,19 @@ root (Application)
       └── Applications raf-web, raf-worker, ...   (project raf) → namespace raf
 ```
 
+### Why the envelope has its own project (`tenant-onboarding`)
+
+The envelope creates the tenant's AppProject, so it can't run *in* that
+project (an Application needs its project to exist first). And the envelope's
+whole job is what the tenant must not be able to do: create namespaces,
+quotas, listeners, its secret store and its project. If it ran in the
+tenant's project, that project would need those rights, and the tenant's own
+apps share the project. So it runs in a platform project, and a narrow one:
+`tenant-onboarding` may only create the kinds the chart renders, where
+`system` could create anything. Same split as Flux's multi-tenancy reference:
+the platform applies `tenants/` with admin rights; each tenant's repo is
+applied as the tenant's own account.
+
 ### Impersonation: who deploys
 
 Argo CD's controller is cluster-admin. Tenant Applications don't use that
@@ -56,9 +69,10 @@ the deployer may create is the ClusterRole `ykube-tenant-deployer`
 the tenant's own namespace(s) only. Anything else in the tenant's repo is
 refused by Kubernetes with "forbidden", and the sync fails with that message.
 
-Platform projects (`default`, `system`, `homelab`, `tenant-onboarding`, and
-`morel` until it moves into the chart) map to the controller itself, so
-nothing changes for them.
+Platform projects (`default`, `system`, `homelab`, `tenant-onboarding`) map to
+the controller itself, so nothing changes for them. Every tenant project maps
+only to deployers; the `tenant-appprojects` admission policy refuses anything
+else.
 
 The deployer is a robot identity for applying. People are separate: who may
 see or sync a tenant's apps in the Argo CD UI is AppProject roles mapped to
@@ -76,19 +90,26 @@ A tenant trying to step outside its namespace has to get past, in order:
 3. **Admission policies** (inside the API server, for every request in a
    tenant namespace, even from a tenant pod with full rights there): no
    LoadBalancer/NodePort/ExternalName Services, no hand-written endpoints, no
-   quotas, no system-* priority classes, and no widened tenant AppProject.
+   quotas, no system-* priority classes, no widened tenant AppProject, and no
+   taking over an existing namespace (the tenant label is set at creation
+   only).
 4. **Its listeners**: the ListenerSet for its zone only accepts routes from
    its own namespaces; the platform's zone rejects tenant routes entirely.
 5. **Its secret store**: ESO refuses `vault-<tenant>` outside the tenant's
    namespaces, and Vault only lets it read `tenants/<tenant>/*`.
 
-`blueprints/charts/tenant/tests/run.sh` proves all of this on a throwaway kind cluster
-(CI runs it on every PR that touches the boundary).
+`blueprints/charts/tenant/tests/run.sh` proves all of this on a throwaway kind
+cluster, and `tests/collisions.sh` checks that no tenant reuses a platform
+namespace or another tenant's (CI runs both on every PR that touches the
+boundary).
 
 ## Onboarding a tenant
 
-1. **The file.** `tenants/<name>/tenant.yaml`; `blueprints/charts/tenant/values.yaml` documents
-   every key, and `values.schema.json` rejects typos. Minimal:
+1. **The file.** `tenants/<name>/tenant.yaml`, with `name` equal to the
+   directory; `blueprints/charts/tenant/values.yaml` documents every key, and
+   `values.schema.json` rejects typos and reserved names (`system`, `homelab`,
+   the platform's area names, ...). The name must not be a namespace the
+   platform already uses (`tests/collisions.sh` checks). Minimal:
 
    ```yaml
    name: acme
@@ -179,13 +200,9 @@ its file), plain manifests or a kustomization. Things to know:
 
 ## Not done yet
 
-- **morel** still runs the old way: its project and ApplicationSet are in
-  `root/projects/morel.yaml` / `root/appsets/morel.yaml`, its namespaces and store in
-  `apps/system/security/tenants/`, its zone's listeners on the Gateways, and
-  it deploys as the controller. Moving it into the chart means its routes in
-  `morelrs/infra` switch their `parentRefs` to `morel-external` /
-  `morel-internal`, and merging its two namespaces into one is a Postgres
-  restore (a good first restore drill once the R2 backups run).
+- **morel in one namespace**: it keeps `morel-system` + `morel-website` (list
+  mode) because merging them moves `morel-pg`, a Postgres restore. A good
+  first restore drill once the R2 backups run.
 - **Budgets and network policies** (quota, LimitRange, default-deny) are the
   last hardening phase; the chart is ready (`quota`, `limitRange`).
 - **People access** per tenant (AppProject roles from authentik groups).

@@ -46,15 +46,15 @@ spec:
     #
     # Apex + wildcard per zone: Gateway API wildcard patterns (`*.zone`)
     # match a single label only — they do NOT cover the bare apex. Need
-    # both listeners so apex hostnames (e.g. `morel.rs`) and subdomains
-    # (e.g. `www.morel.rs`) both attach correctly.
+    # both listeners so the apex (`urosevicvuk.dev`) and subdomains
+    # (`git.urosevicvuk.dev`) both attach.
     #
-    # Who may attach (namespace labels set by apps/system/security/tenants/,
-    # which tenants can't edit): urosevicvuk.dev only from namespaces WITHOUT
-    # `ykube.urosevicvuk.dev/tenant` (ours), each tenant zone only from that tenant's
-    # namespaces. Otherwise any tenant could claim e.g. login.urosevicvuk.dev
-    # with our wildcard cert. Same on gateway-internal. The plain-HTTP
-    # listener only serves the redirect route next to it (`from: Same`).
+    # Only the platform's own zone lives here; tenant zones are ListenerSets
+    # (allowedListeners above). Who may attach: namespaces WITHOUT
+    # `ykube.urosevicvuk.dev/tenant`, i.e. ours (tenants can't edit their namespace
+    # labels). Otherwise any tenant could claim e.g. login.urosevicvuk.dev with
+    # our wildcard cert. Same on gateway-internal. The plain-HTTP listener only
+    # serves the redirect route next to it (`from: Same`), for every host.
     - name: https-urosevicvuk
       protocol: HTTPS
       port: 443
@@ -89,35 +89,3 @@ spec:
             matchExpressions:
               - key: ykube.urosevicvuk.dev/tenant
                 operator: DoesNotExist
-    - name: https-morel
-      protocol: HTTPS
-      port: 443
-      hostname: "*.morel.rs"
-      tls:
-        mode: Terminate
-        certificateRefs:
-          - kind: Secret
-            name: wildcard-morel-rs-tls
-            group: ""
-      allowedRoutes:
-        namespaces:
-          from: Selector
-          selector:
-            matchLabels:
-              ykube.urosevicvuk.dev/tenant: morel
-    - name: https-morel-apex
-      protocol: HTTPS
-      port: 443
-      hostname: "morel.rs"
-      tls:
-        mode: Terminate
-        certificateRefs:
-          - kind: Secret
-            name: wildcard-morel-rs-tls
-            group: ""
-      allowedRoutes:
-        namespaces:
-          from: Selector
-          selector:
-            matchLabels:
-              ykube.urosevicvuk.dev/tenant: morel
