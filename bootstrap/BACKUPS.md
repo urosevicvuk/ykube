@@ -18,7 +18,8 @@ the `ceph-block` CSI snapshots, is the intended tool.
 | Vault | CronJob: Raft snapshot → rclone | `ykube-vault` | 02:00 UTC | R2 lifecycle rule (30 days) |
 | etcd | RKE2's built-in snapshots (ynix) | `ykube-etcd` | every 6 h | 28 (RKE2) |
 
-Measured 2026-12-12: the nine databases total ~515 MB. Everything together stays well inside R2's free 10 GB-month, and R2
+Measured 2026-12-12: the nine databases total ~515 MB. Everything together
+stays well inside R2's free 10 GB-month, and R2
 charges nothing for egress, so a restore costs nothing either.
 
 Where the pieces live:

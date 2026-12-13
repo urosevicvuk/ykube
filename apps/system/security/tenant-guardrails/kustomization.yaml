@@ -1,5 +1,6 @@
-# Tenant guardrails: the cluster-wide half of the tenant boundary, the same for
-# every tenant. A tenant's own envelope (namespaces, AppProject, ApplicationSet,
+# Tenant guardrails (Application security-tenant-guardrails): the cluster-wide
+# half of the tenant boundary, the same for every tenant. A tenant's own
+# envelope (namespaces, AppProject, ApplicationSet,
 # deployer, secret store, domains) is blueprints/charts/tenant +
 # tenants/<name>/tenant.yaml; see
 # tenants/README.md for the whole picture.

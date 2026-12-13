@@ -8,7 +8,7 @@
 #          vault/vault-snapshot that the CronJob runs as
 # Safe to re-run.
 #
-# Token: the root token from secrets/vault-init.json if that file is here,
+# Token: the root token from vault-init.json (~/.local/share/ykube) if that file is here,
 # otherwise your own login (ykube-admins, 06-vault-oidc.sh):
 #   VAULT_ADDR=https://vault.urosevicvuk.dev vault login -method=oidc
 
