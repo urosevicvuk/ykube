@@ -1,0 +1,35 @@
+# argocd-server impersonates too, not only the application controller.
+#
+# With sync impersonation on (values.yaml), what you do to an Application's
+# resources from the UI or CLI (delete, resource actions, ...) also runs as
+# the ServiceAccount its AppProject maps the destination to. The chart only
+# grants that to the controller (cluster-admin); without this, argocd-server
+# gets `cannot impersonate ... serviceaccount` on every such call.
+#
+# Limited by name to the two ServiceAccounts the AppProjects map to:
+#   argocd-application-controller   default, system, homelab, tenant-onboarding
+#   deployer                        each tenant's namespaces (blueprints/charts/tenant)
+# Who may do what is still decided by Argo CD's own RBAC (authentik login)
+# before argocd-server impersonates anyone.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: argocd-server-impersonate
+rules:
+  - apiGroups: [""]
+    resources: [serviceaccounts]
+    resourceNames: [argocd-application-controller, deployer]
+    verbs: [impersonate]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: argocd-server-impersonate
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: argocd-server-impersonate
+subjects:
+  - kind: ServiceAccount
+    name: argocd-server
+    namespace: argocd
