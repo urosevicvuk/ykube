@@ -5,7 +5,7 @@
 # Argo CD deploys Vault; this waits for it. Idempotent: an initialised Vault is
 # only unsealed and (re)configured. Everything runs via `kubectl exec`.
 #
-# Output: bootstrap/secrets/vault-init.json (5 unseal keys, threshold 3, root
+# Output: ~/.local/share/ykube/vault-init.json (5 unseal keys, threshold 3, root
 # token). BACK IT UP TO BITWARDEN IMMEDIATELY — without it a sealed Vault is
 # unrecoverable.
 
@@ -28,7 +28,7 @@ if jq -e '.initialized == true' >/dev/null 2>&1 <<<"$(vault_status_json vault-0)
   log "Vault is already initialised."
   [[ -f "${VAULT_INIT_FILE}" ]] || die "Vault is initialised but ${VAULT_INIT_FILE} is missing. Restore it from Bitwarden."
 else
-  mkdir -p "${SECRETS_DIR}"
+  install -d -m 0700 "${SECRETS_DIR}"
   umask 077
   log "Initialising Vault on vault-0 (5 key shares, threshold 3)"
   kubectl -n vault exec vault-0 -- vault operator init -key-shares=5 -key-threshold=3 -format=json >"${VAULT_INIT_FILE}"

@@ -2,7 +2,7 @@
 #
 # A snapshot is the whole Vault (every secret, policy, auth method), still
 # encrypted by Vault's barrier: restoring it needs the unseal keys from
-# bootstrap/secrets/vault-init.json (Bitwarden). Without them the snapshot is
+# ~/.local/share/ykube/vault-init.json (Bitwarden). Without them the snapshot is
 # useless to an attacker and to you alike.
 #
 #   1. init container `snapshot` (Vault CLI) logs in with this Job's

@@ -330,11 +330,11 @@ Before you start:
 ```bash
 ws$ cd ~/Projects/urosevicvuk/ykube && nix develop
 ws$ API_VIP=<vip> NODE=<kiln1-ip> task -d bootstrap kubeconfig   # sudo asks vyke's password
-ws$ export KUBECONFIG=$PWD/bootstrap/secrets/kubeconfig.yaml
+ws$ export KUBECONFIG=~/.local/share/ykube/kubeconfig.yaml
 ws$ task -d bootstrap cluster:bootstrap      # 01 CRDs → 02 Cilium → 03 Argo CD → 04 Vault init → 05 secrets
 ```
 
-Right after stage 04: **copy `bootstrap/secrets/vault-init.json` into
+Right after stage 04: **copy `~/.local/share/ykube/vault-init.json` into
 Bitwarden.** Every reboot needs those unseal keys.
 
 Stage 04 waits for Vault, which Argo can only schedule once Ceph is up

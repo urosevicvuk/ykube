@@ -7,7 +7,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BOOTSTRAP_DIR="$(dirname "${SCRIPT_DIR}")"
 REPO_ROOT="$(cd "${BOOTSTRAP_DIR}/.." && pwd)"
-SECRETS_DIR="${BOOTSTRAP_DIR}/secrets"
+# Local secrets (vault-init.json with the unseal keys and root token, the admin
+# kubeconfig, Vault exports) live OUTSIDE the repository. A git-ignored file
+# inside a working tree is still at the mercy of git: switching to a branch
+# where its directory doesn't exist deleted the first vault-init.json, and with
+# it the only copy of Vault's unseal keys. Bitwarden holds the real backup;
+# this is the working copy. Override with YKUBE_SECRETS_DIR.
+SECRETS_DIR="${YKUBE_SECRETS_DIR:-${XDG_DATA_HOME:-${HOME}/.local/share}/ykube}"
 VAULT_INIT_FILE="${SECRETS_DIR}/vault-init.json"
 
 # Every stage talks to the cluster through this kubeconfig (written by
@@ -77,4 +83,46 @@ vault_root_sh() {
   local pod="$1" script="$2"
   jq -r '.root_token' "${VAULT_INIT_FILE}" |
     kubectl -n vault exec -i "${pod}" -- sh -c "read -r VAULT_TOKEN; export VAULT_TOKEN; ${script}"
+}
+
+# vault_connect: point the local vault CLI at Vault. Uses $VAULT_ADDR when it's
+# already set (e.g. https://vault.urosevicvuk.dev, from `vault login`),
+# otherwise port-forwards to the active replica (stopped on exit). Then
+# requires an unsealed Vault and a usable token.
+vault_connect() {
+  # Token: $VAULT_TOKEN if set, else the root token from vault-init.json if
+  # present (a freshly initialised Vault), else your `vault login` token.
+  if [[ -z "${VAULT_TOKEN:-}" && -f "${VAULT_INIT_FILE}" ]]; then
+    VAULT_TOKEN="$(jq -r .root_token "${VAULT_INIT_FILE}")"
+    export VAULT_TOKEN
+  fi
+  if [[ -z "${VAULT_ADDR:-}" ]]; then
+    require_cmd kubectl
+    require_cluster
+    export VAULT_ADDR="http://127.0.0.1:8200"
+    kubectl -n vault port-forward svc/vault-active 8200:8200 >/dev/null 2>&1 &
+    VAULT_PF_PID=$!
+    trap 'kill "${VAULT_PF_PID}" 2>/dev/null || true' EXIT
+    for _ in $(seq 1 20); do
+      vault status >/dev/null 2>&1 && break
+      sleep 1
+    done
+  fi
+  vault status >/dev/null 2>&1 || die "Vault at ${VAULT_ADDR} is not reachable, or sealed."
+  vault token lookup >/dev/null 2>&1 ||
+    die "No usable Vault token. Run: VAULT_ADDR=https://vault.urosevicvuk.dev vault login -method=oidc"
+}
+
+# vault_kv_paths <mount>: every secret path in a KV v2 mount, recursively,
+# one per line as <mount>/<path>. Names only, never values.
+vault_kv_paths() {
+  local mount="$1" prefix="${2:-}" entry
+  vault kv list -format=json "${mount}/${prefix}" 2>/dev/null | jq -r '.[]' |
+    while read -r entry; do
+      if [[ "${entry}" == */ ]]; then
+        vault_kv_paths "${mount}" "${prefix}${entry}"
+      else
+        echo "${mount}/${prefix}${entry}"
+      fi
+    done
 }

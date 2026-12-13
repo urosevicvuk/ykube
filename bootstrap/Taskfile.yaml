@@ -60,6 +60,16 @@ tasks:
     cmds:
       - bash {{.TASKFILE_DIR}}/scripts/08-vault-snapshots.sh
 
+  vault:export:
+    desc: Every KV secret (kv/, tenants/) into one private JSON file outside the repo (Vault rebuilds)
+    cmds:
+      - bash {{.TASKFILE_DIR}}/scripts/vault-export.sh
+
+  vault:import:
+    desc: "Write a vault:export file back into Vault and verify it. Usage: task vault:import -- <file>"
+    cmds:
+      - bash {{.TASKFILE_DIR}}/scripts/vault-import.sh {{.CLI_ARGS}}
+
   vault:unseal:
     desc: Unseal every Vault replica (after node reboots)
     cmds:

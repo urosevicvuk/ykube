@@ -16,7 +16,7 @@
 source "$(dirname "$0")/common.sh"
 require_cmd kubectl vault jq openssl
 require_cluster
-# Token: the root token from secrets/vault-init.json if that file is here (the
+# Token: the root token from vault-init.json (~/.local/share/ykube) if that file is here (the
 # first run, right after vault:init), otherwise your own login, like the other
 # Vault scripts: ykube-admins get full rights through authentik (06-vault-oidc.sh):
 #   VAULT_ADDR=https://vault.urosevicvuk.dev vault login -method=oidc

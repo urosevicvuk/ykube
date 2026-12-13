@@ -3,7 +3,7 @@
 # at the API VIP.
 #
 # RKE2 writes /etc/rancher/rke2/rke2.yaml root-only (mode 0600, server
-# https://127.0.0.1:6443). This copies it to bootstrap/secrets/kubeconfig.yaml
+# https://127.0.0.1:6443). This copies it to ~/.local/share/ykube/kubeconfig.yaml
 # (gitignored), rewrites the server to the VIP and names the context `ykube`.
 #
 #   API_VIP=192.168.1.10 task -d bootstrap kubeconfig
@@ -20,7 +20,7 @@ API_VIP="${API_VIP:?Set API_VIP to the cluster API VIP (ynix modules/sites/offic
 OUT="${SECRETS_DIR}/kubeconfig.yaml"
 REMOTE_TMP="/tmp/rke2-kubeconfig.$$"
 
-mkdir -p "${SECRETS_DIR}"
+install -d -m 0700 "${SECRETS_DIR}"
 umask 077
 
 log "Copying /etc/rancher/rke2/rke2.yaml from ${SSH_USER}@${NODE} (sudo will ask for your password)"
