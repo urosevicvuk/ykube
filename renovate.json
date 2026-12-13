@@ -55,6 +55,13 @@
   ],
   "packageRules": [
     {
+      "description": "apps/archive/** is a parking lot: apps kept for later (Tetragon) that no AppSet deploys. No update PRs for them.",
+      "matchFileNames": [
+        "apps/archive/**"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Homelab container images: grouped. Blast radius is one stateless app each, so an all-or-nothing PR is fine and keeps the queue short.",
       "matchManagers": [
         "kubernetes"

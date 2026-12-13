@@ -53,7 +53,8 @@ ykube/
 │   │   ├── networking/       #     cilium, cert-manager, external-dns, cloudflared, envoy (+ gateway-external, gateway-internal), tailscale-operator
 │   │   ├── platform/         #     harbor, forgejo, attic, argo-workflows, argo-events
 │   │   └── observability/    #     kube-prometheus-stack, loki, alloy, tempo, pyroscope
-│   └── homelab/              #   personal apps on urosevicvuk.dev (excalidraw, opencloud, stirling-pdf, ...)
+│   ├── homelab/              #   personal apps on urosevicvuk.dev (excalidraw, opencloud, stirling-pdf, ...)
+│   └── archive/              #   parked apps, not deployed (tetragon: see its kustomization for how to bring it back)
 ├── tenants/                  # what each TENANT gets: <name>/tenant.yaml (+ <name>/apps/ when hosted here); README = the model
 ├── blueprints/               # building blocks, never deployed on their own
 │   ├── charts/tenant/        #   the tenant envelope (Helm), with its boundary tests (tests/, kind)
