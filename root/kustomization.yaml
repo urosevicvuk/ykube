@@ -10,6 +10,7 @@ resources:
   - namespace.yaml
   - httproute.yaml
   - argocd-webhook-secret.yaml
+  - server-impersonation.yaml
   - projects/default.yaml
   - projects/system.yaml
   - projects/homelab.yaml
