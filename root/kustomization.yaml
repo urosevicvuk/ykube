@@ -10,15 +10,12 @@ resources:
   - namespace.yaml
   - httproute.yaml
   - argocd-webhook-secret.yaml
-  - infra-repos/morel-infra-repo.yaml
   - projects/default.yaml
   - projects/system.yaml
   - projects/homelab.yaml
-  - projects/morel.yaml
   - projects/tenant-onboarding.yaml
   - appsets/system.yaml
   - appsets/homelab.yaml
-  - appsets/morel.yaml
   - appsets/tenants.yaml
 
 helmCharts:
@@ -29,12 +26,3 @@ helmCharts:
     namespace: argocd
     valuesFile: values.yaml
     includeCRDs: true
-
-# The tenant boundary, defined once for every tenant AppProject (selected by
-# its `ykube.urosevicvuk.dev/tenant` label). See projects/tenant-boundary.yaml.
-patches:
-  - path: projects/tenant-boundary.yaml
-    target:
-      group: argoproj.io
-      kind: AppProject
-      labelSelector: ykube.urosevicvuk.dev/tenant

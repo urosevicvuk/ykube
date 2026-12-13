@@ -26,8 +26,9 @@ applied imperatively after the initial bootstrap.
             │  AppProjects            │  ApplicationSets               │
             │  default (root) ·       │  system · homelab              │
             │  system · homelab ·     │  tenants → tenant-<name>, one  │
-            │  tenant-onboarding ·    │    envelope per tenants/*/tenant.yaml │
-            │  morel (legacy)         │    (blueprints/charts/tenant)             │
+            │  tenant-onboarding      │    envelope per tenant dir     │
+            │  (+ one per tenant,     │    (blueprints/charts/tenant)  │
+            │   from its envelope)    │                                │
             └─────────────────────────┴────────────────────────────────┘
                                       │
             ┌─────────────────────────▼────────────────────────────────┐
@@ -35,7 +36,7 @@ applied imperatively after the initial bootstrap.
             │   Platform apps: a kustomization wrapping a Helm chart   │
             │   (helmCharts:) plus per-app resources. Tenant apps:     │
             │   from the tenant's repo, synced AS the tenant's         │
-            │   `deployer` (sync impersonation, tenants/README.md).      │
+            │   `deployer` (sync impersonation, tenants/README.md).    │
             └──────────────────────────────────────────────────────────┘
 ```
 
@@ -44,8 +45,8 @@ applied imperatively after the initial bootstrap.
 ```
 ykube/
 ├── root/                     # Argo CD itself (self-managed, sync impersonation) + what it needs to find the rest
-│   ├── projects/             #   AppProjects: default (root), system, homelab, tenant-onboarding; morel (legacy)
-│   └── appsets/              #   ApplicationSets: system, homelab, tenants; morel (legacy)
+│   ├── projects/             #   AppProjects: default (root), system, homelab, tenant-onboarding
+│   └── appsets/              #   ApplicationSets: system, homelab, tenants
 ├── apps/                     # what the PLATFORM runs
 │   ├── system/               #   cluster plumbing + shared services (one AppProject, one AppSet)
 │   │   ├── security/         #     vault, external-secrets, authentik, kyverno, tenants (tenant guardrails)

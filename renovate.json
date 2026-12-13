@@ -184,7 +184,7 @@
     },
     {
       "matchFileNames": [
-        "apps/morel/**"
+        "tenants/morel/**"
       ],
       "addLabels": [
         "morel"
