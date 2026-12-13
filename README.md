@@ -49,7 +49,7 @@ ykube/
 │   └── appsets/              #   ApplicationSets: system, homelab, tenants
 ├── apps/                     # what the PLATFORM runs
 │   ├── system/               #   cluster plumbing + shared services (one AppProject, one AppSet)
-│   │   ├── security/         #     vault, external-secrets, authentik, kyverno, tenants (tenant guardrails)
+│   │   ├── security/         #     vault, external-secrets, authentik, kyverno, tenant-guardrails
 │   │   ├── storage/          #     rook-ceph (block + S3), cloudnative-pg (+ barman plugin), dragonfly-operator
 │   │   ├── networking/       #     cilium, cert-manager, external-dns, cloudflared, envoy (+ gateway-external, gateway-internal), tailscale-operator
 │   │   ├── platform/         #     harbor, forgejo, attic, argo-workflows, argo-events

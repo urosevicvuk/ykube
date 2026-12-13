@@ -23,7 +23,7 @@ Three layers, each owned by a different thing:
 
 | Layer | What | Where | Applies to |
 |---|---|---|---|
-| 1. Guardrails | rules no tenant can break, whoever asks | `apps/system/security/tenants/` | every tenant namespace (by label) |
+| 1. Guardrails | rules no tenant can break, whoever asks | `apps/system/security/tenant-guardrails/` | every tenant namespace (by label) |
 | 2. Envelope | a tenant's namespace(s), AppProject, ApplicationSet, deployer, secret store, domains, budget | `blueprints/charts/tenant` + `tenants/<name>/tenant.yaml` | one tenant |
 | 3. Workloads | Deployments, Services, routes, databases... | the tenant's repo | the tenant's namespace(s) |
 
@@ -65,7 +65,7 @@ power: their AppProject maps each tenant namespace to its `deployer`
 ServiceAccount (`destinationServiceAccounts`), and Argo CD performs every sync
 and prune **as that account** (sync impersonation, `root/values.yaml`). What
 the deployer may create is the ClusterRole `ykube-tenant-deployer`
-(`apps/system/security/tenants/deployer-role.yaml`), an allow-list bound in
+(`apps/system/security/tenant-guardrails/deployer-role.yaml`), an allow-list bound in
 the tenant's own namespace(s) only. Anything else in the tenant's repo is
 refused by Kubernetes with "forbidden", and the sync fails with that message.
 

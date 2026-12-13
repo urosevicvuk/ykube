@@ -9,7 +9,7 @@ as whom.
   - clusterResourceWhitelist / namespaceResourceBlacklist: the same boundary
     again at Argo's level, for defence in depth. FIXED here, not a value, and
     checked by the `tenant-appprojects` admission policy
-    (apps/system/security/tenants/admission-policy.yaml).
+    (apps/system/security/tenant-guardrails/admission-policy.yaml).
 */ -}}
 {{- $namespaces := include "tenant.namespaces" . | fromJsonArray }}
 apiVersion: argoproj.io/v1alpha1

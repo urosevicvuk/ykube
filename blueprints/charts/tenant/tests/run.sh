@@ -3,7 +3,7 @@
 #
 # Spins up a throwaway kind cluster (never your real one), installs the CRDs
 # the boundary touches at the versions this repo pins, applies the guardrails
-# (apps/system/security/tenants: admission policies + the deployer role) and
+# (apps/system/security/tenant-guardrails: admission policies + the deployer role) and
 # every tenant envelope (blueprints/charts/tenant + tenants/*/tenant.yaml, plus the test tenant
 # acme.yaml), then checks, as the identities Argo CD and a tenant would use:
 #   - every real envelope (and the test tenant) is ACCEPTED,
@@ -68,8 +68,8 @@ helm template cert-manager cert-manager --repo https://charts.jetstack.io \
 kubectl wait --for=condition=Established crd --all --timeout=60s >/dev/null
 
 log "Guardrails (admission policies + deployer role)"
-apply -f "${REPO_ROOT}/apps/system/security/tenants/admission-policy.yaml" \
-  -f "${REPO_ROOT}/apps/system/security/tenants/deployer-role.yaml"
+apply -f "${REPO_ROOT}/apps/system/security/tenant-guardrails/admission-policy.yaml" \
+  -f "${REPO_ROOT}/apps/system/security/tenant-guardrails/deployer-role.yaml"
 for ns in argocd envoy-gateway-system external-secrets; do kubectl create namespace "${ns}" >/dev/null; done
 # Envelopes are applied by Argo CD's controller, which is cluster-admin, exactly
 # as on the real cluster (the reserved-kinds policy lets only it write quotas).
