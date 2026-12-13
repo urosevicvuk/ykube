@@ -16,7 +16,7 @@
 # A failed run fires KubeJobFailed; VaultSnapshotMissing fires when there has
 # been no successful run for 26 h (kube-prometheus-stack platform-alerts.yaml).
 #
-# R2 credentials: an API token with Object Read & Write on ykube-vault only:
+# R2 credentials: the backup API token (Object Read & Write on the ykube-* buckets):
 #   vault kv put kv/backup/vault endpoint=https://<account id>.r2.cloudflarestorage.com \
 #     access-key-id=... secret-access-key=...
 apiVersion: v1
@@ -48,7 +48,7 @@ spec:
         RCLONE_CONFIG_R2_ENDPOINT: "{{ .endpoint }}"
         RCLONE_CONFIG_R2_ACCESS_KEY_ID: "{{ .accessKeyId }}"
         RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: "{{ .secretAccessKey }}"
-        # The token is scoped to one bucket and can't list or create buckets.
+        # The token is scoped to buckets and can't list or create them.
         RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
   data:
     - secretKey: endpoint

@@ -179,8 +179,9 @@ if section vaultwarden/admin; then
 fi
 
 # --- Backups (docs/backups.md) ------------------------------------------
-# One R2 API token per bucket ("Object Read & Write", that bucket only), so a
-# leaked credential reaches one kind of backup. Endpoint:
+# An R2 API token with "Object Read & Write" on the backup buckets: one for all
+# of them (enable the bucket locks then, docs/backups.md), or one per bucket
+# so a leak reaches one kind of backup. Endpoint:
 # https://<account id>.r2.cloudflarestorage.com (R2 -> Overview).
 
 if section backup/postgres; then

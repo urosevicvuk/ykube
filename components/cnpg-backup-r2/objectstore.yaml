@@ -21,7 +21,7 @@ spec:
   retentionPolicy: "14d"
   configuration:
     destinationPath: s3://ykube-postgres/
-    endpointURL: https://REPLACE-WITH-R2-ACCOUNT-ID.r2.cloudflarestorage.com
+    endpointURL: https://1e38eb933501198d9fd8ae1a1d4c4c77.r2.cloudflarestorage.com
     s3Credentials:
       accessKeyId:
         name: cnpg-r2
