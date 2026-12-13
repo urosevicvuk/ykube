@@ -50,7 +50,7 @@ ykube/
 ├── apps/
 │   ├── system/               # cluster plumbing + shared services (one AppProject, one AppSet)
 │   │   ├── security/         # vault, external-secrets, authentik, kyverno, tenants (tenant boundary)
-│   │   ├── storage/          # rook-ceph (block + S3), cloudnative-pg (+ barman plugin), dragonfly-operator, volsync
+│   │   ├── storage/          # rook-ceph (block + S3), cloudnative-pg (+ barman plugin), dragonfly-operator
 │   │   ├── networking/       # cilium (+ cluster-policies), cert-manager, external-dns, cloudflared, envoy (+ gateway-external, gateway-internal), tailscale-operator
 │   │   ├── platform/         # harbor, forgejo (argo-workflows, argo-events deferred)
 │   │   └── observability/    # kube-prometheus-stack, loki, alloy

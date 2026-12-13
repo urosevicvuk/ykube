@@ -70,7 +70,7 @@ What this buys:
 | Zone labels | `node-label = topology.kubernetes.io/zone=kilnN` (failure domain = host) |
 | Site addressing | All addresses (host LAN IPs, gateway, DNS, API VIP) live in **one** file, `ynix/modules/sites/office.nix`; the Cilium LB pool is `apps/system/networking/cilium/lb-ip-pool.yaml`. Both are placeholders until the office LAN is known. |
 | etcd backups | RKE2 built-in: every 6 h, 28 kept locally, plus `etcd-s3-*` to **Cloudflare R2** once enabled (`ykube.cluster.etcdS3`). Verify RKE2's S3 client against R2 in phase 2. |
-| Off-site backups | Cloudflare R2 (S3-compatible, no egress fees, which matters on restore): etcd snapshots, CNPG `barmanObjectStore` backups, later Velero/restic for PVC data. One bucket per purpose, scoped API tokens. |
+| Off-site backups | Cloudflare R2 (S3-compatible, no egress fees, which matters on restore): etcd snapshots, CNPG `barmanObjectStore` backups, Vault Raft snapshots. No PVC data: no volume holds anything irreplaceable yet (`docs/backups.md`). One bucket per purpose, scoped API tokens. |
 | Secrets on hosts | sops-nix (`ynix/secrets/kiln/cluster.yaml`): the RKE2 cluster token now; R2 credentials for etcd snapshots later. Decrypted with each host's SSH host key. |
 | Images | `services.rke2.images` = the core air-gap tarball, so the control plane needs no registry pull at boot |
 

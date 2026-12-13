@@ -190,17 +190,6 @@ if section backup/postgres; then
     secret-access-key="$(prompt_secret '  R2 Secret Access Key')"
 fi
 
-if section backup/volsync; then
-  warn "  The restic password encrypts every PVC backup: copy it to Bitwarden, or the backups are unreadable."
-  password="$(prompt_secret '  restic password (empty = generate)')"
-  [[ -n "${password}" ]] || password="$(openssl rand -base64 33)"
-  vault kv put kv/backup/volsync \
-    endpoint="$(prompt_value '  R2 endpoint (https://<account id>.r2.cloudflarestorage.com)')" \
-    access-key-id="$(prompt_value '  R2 Access Key ID (bucket ykube-volsync)')" \
-    secret-access-key="$(prompt_secret '  R2 Secret Access Key')" \
-    restic-password="${password}"
-fi
-
 if section backup/vault; then
   vault kv put kv/backup/vault \
     endpoint="$(prompt_value '  R2 endpoint (https://<account id>.r2.cloudflarestorage.com)')" \

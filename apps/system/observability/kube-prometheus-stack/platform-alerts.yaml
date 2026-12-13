@@ -147,8 +147,8 @@ spec:
             summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) was OOM-killed"
             description: "The container hit its memory limit and was killed in the last 10 minutes. Raise the limit or find the leak."
 
-    # Off-site backups (docs/backups.md). A failed VolSync mover or Vault
-    # snapshot Job also fires the default KubeJobFailed.
+    # Off-site backups (docs/backups.md). A failed Vault snapshot Job also
+    # fires the default KubeJobFailed.
     - name: backups
       rules:
         # Postgres keeps every WAL segment it can't archive, on the primary's
