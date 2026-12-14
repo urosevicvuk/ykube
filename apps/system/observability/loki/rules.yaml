@@ -31,9 +31,12 @@ data:
             # FATAL lines from pod logs, last 5m. Kubernetes events go to Loki
             # too (job loki.source.kubernetes_events) and are excluded: an event
             # quoting a crashed container's message would count twice.
+            # The ruler logs every evaluation of this rule with its name and
+            # query text, both containing "fatal", so it would match itself
+            # (4 lines/min). The two != filters drop those lines.
             expr: |
               sum by (namespace, pod, container) (
-                count_over_time({namespace=~".+", job!="loki.source.kubernetes_events"} |~ "(?i)fatal" [5m])
+                count_over_time({namespace=~".+", job!="loki.source.kubernetes_events"} |~ "(?i)fatal" != "PodLoggedFatal" != "(?i)fatal" [5m])
               ) > 3
             for: 2m
             labels:
