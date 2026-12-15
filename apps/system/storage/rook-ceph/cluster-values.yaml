@@ -239,10 +239,86 @@ cephBlockPools:
       volumeBindingMode: Immediate
       parameters: *rbd-storageclass-parameters
 
-# No CephFS for now — every workload here is fine with RWO block. The chart
-# default would run an always-on MDS pair (4Gi each) for nothing. Add a
-# filesystem here if something genuinely needs ReadWriteMany.
-cephFileSystems: []
+# CephFS, for media libraries that several apps read at once (Jellyfin,
+# Navidrome and Audiobookshelf share one ReadWriteMany volume in the `media`
+# namespace; RomM keeps its ROMs here too). Everything else stays on RBD.
+#
+#   metadataPool  ssd, 3 copies: small, and every file lookup hits it.
+#   data0         hdd, 3 copies: the default data pool. CephFS keeps each
+#                 file's backtrace in the default pool, which must be
+#                 replicated; no file data lands here (the class points at
+#                 `media`), so it stays tiny.
+#   media         hdd, erasure coded 2+1 like the S3 data pool: 1.5x raw
+#                 instead of 2x/3x, any one host can be lost, no spare copy
+#                 while it's down. Rook turns on allow_ec_overwrites itself.
+#                 Media can be re-ripped/re-downloaded; saves, configs and
+#                 databases never live here.
+#
+# One active MDS + a hot standby on another host. The MDS cache follows the
+# memory limit (Rook sets mds_cache_memory_limit from it).
+#
+# ceph-filesystem-media reclaims with Retain: deleting a PVC by mistake must
+# not delete a media library. Clean up released PVs by hand.
+cephFileSystems:
+  - name: ceph-filesystem
+    spec:
+      metadataPool:
+        failureDomain: host
+        deviceClass: ssd
+        replicated:
+          size: 3
+        parameters:
+          min_size: "2"
+      dataPools:
+        - name: data0
+          failureDomain: host
+          deviceClass: hdd
+          replicated:
+            size: 3
+        - name: media
+          failureDomain: host
+          deviceClass: hdd
+          erasureCoded:
+            dataChunks: 2
+            codingChunks: 1
+          parameters:
+            bulk: "true"
+      preserveFilesystemOnDelete: true
+      metadataServer:
+        activeCount: 1
+        activeStandby: true
+        resources:
+          requests:
+            cpu: 250m
+            memory: 1Gi
+          limits:
+            memory: 4Gi
+        priorityClassName: system-cluster-critical
+        placement:
+          topologySpreadConstraints:
+            - maxSkew: 1
+              topologyKey: topology.kubernetes.io/zone
+              whenUnsatisfiable: DoNotSchedule
+              labelSelector:
+                matchLabels:
+                  app: rook-ceph-mds
+    storageClass:
+      enabled: true
+      isDefault: false
+      name: ceph-filesystem-media
+      pool: media
+      reclaimPolicy: Retain
+      allowVolumeExpansion: true
+      volumeBindingMode: Immediate
+      parameters:
+        csi.storage.k8s.io/provisioner-secret-name: rook-csi-cephfs-provisioner
+        csi.storage.k8s.io/provisioner-secret-namespace: "{{ .Release.Namespace }}"
+        csi.storage.k8s.io/controller-expand-secret-name: rook-csi-cephfs-provisioner
+        csi.storage.k8s.io/controller-expand-secret-namespace: "{{ .Release.Namespace }}"
+        csi.storage.k8s.io/controller-publish-secret-name: rook-csi-cephfs-provisioner
+        csi.storage.k8s.io/controller-publish-secret-namespace: "{{ .Release.Namespace }}"
+        csi.storage.k8s.io/node-stage-secret-name: rook-csi-cephfs-node
+        csi.storage.k8s.io/node-stage-secret-namespace: "{{ .Release.Namespace }}"
 
 # VolumeSnapshotClass for RBD (driver rook-ceph.rbd.csi.ceph.com, which has
 # snapshotPolicy: volumeSnapshot in csi-drivers-values.yaml). One class serves
