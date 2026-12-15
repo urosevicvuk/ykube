@@ -3,7 +3,7 @@
 # repo reads (kv/*). Interactive; skips paths that already exist.
 #
 # Covers every `remoteRef.key` / `dataFrom.extract.key` under apps/ and root/
-# as of 2026-11-30. Add a block here when a new ExternalSecret lands.
+# as of 2026-12-15. Add a block here when a new ExternalSecret lands.
 #
 # MIGRATING FROM firelink: some values must be COPIED, not regenerated, or the
 # data they protect becomes unreadable. Read them from firelink's Vault first:
@@ -142,7 +142,7 @@ fi
 # blueprints.yaml; both authentik and the app read it from here. Nothing to
 # type or keep: a missing client is generated, existing ones are left alone.
 log "kv/authentik/oidc"
-oidc_clients=(argocd grafana argo-workflows harbor vault forgejo immich)
+oidc_clients=(argocd grafana argo-workflows harbor vault forgejo immich romm filebrowser)
 oidc_existing="$(vault kv get -format=json kv/authentik/oidc 2>/dev/null | jq -r '.data.data | keys[]' || true)"
 oidc_new=()
 for client in "${oidc_clients[@]}"; do
@@ -183,6 +183,20 @@ if section vaultwarden/admin; then
   log "  An argon2 hash: docker run --rm -it vaultwarden/server /vaultwarden hash"
   # shellcheck disable=SC2016  # literal $argon2id$ in the prompt
   vault kv put kv/vaultwarden/admin token="$(prompt_secret '  Vaultwarden admin token hash ($argon2id$...)')"
+fi
+
+if section romm/auth; then
+  vault kv put kv/romm/auth secret-key="$(openssl rand -hex 32)"
+fi
+
+if section romm/metadata; then
+  log "  Optional; leave any of them empty (add later with: vault kv patch kv/romm/metadata KEY=...)."
+  log "  IGDB: a Twitch developer app (dev.twitch.tv/console). ScreenScraper: a screenscraper.fr account."
+  vault kv put kv/romm/metadata \
+    IGDB_CLIENT_ID="$(prompt_value '  IGDB client ID')" \
+    IGDB_CLIENT_SECRET="$(prompt_secret '  IGDB client secret')" \
+    SCREENSCRAPER_USER="$(prompt_value '  ScreenScraper username')" \
+    SCREENSCRAPER_PASSWORD="$(prompt_secret '  ScreenScraper password')"
 fi
 
 # --- Backups (bootstrap/BACKUPS.md) ------------------------------------------

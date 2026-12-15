@@ -12,7 +12,8 @@ spec:
   description: |
     Personal self-hosted services on urosevicvuk.dev (excalidraw, opencloud,
     stirling-pdf, vaultwarden, immich, paperless-ngx, actualbudget, ghostfolio,
-    twenty-crm, atuin). No cluster-scoped resources permitted; these
+    twenty-crm, atuin, romm, jellyfin + navidrome in `media`). No
+    cluster-scoped resources permitted; these
     are pure workloads.
   sourceRepos:
     - https://github.com/urosevicvuk/ykube
@@ -44,6 +45,12 @@ spec:
     - namespace: calibre-web-automated
       server: https://kubernetes.default.svc
     - namespace: glance
+      server: https://kubernetes.default.svc
+    - namespace: romm
+      server: https://kubernetes.default.svc
+    # Jellyfin, Navidrome and the media file browser share one namespace so
+    # they can mount the same ReadWriteMany library volume.
+    - namespace: media
       server: https://kubernetes.default.svc
   # Tenant projects only get cluster-scoped Namespace creation. Anything else
   # (CRDs, ClusterRole/Binding) belongs in the `system` project.
