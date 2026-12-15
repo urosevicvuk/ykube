@@ -113,6 +113,23 @@ if section forgejo/admin; then
     password="$(prompt_secret '  Forgejo admin password')"
 fi
 
+if section tangled/knot; then
+  log "  Your atproto DID: tangled.org or bsky.app -> Settings, or"
+  log "  curl -s 'https://bsky.social/xrpc/com.atproto.identity.resolveHandle?handle=<handle>'"
+  vault kv put kv/tangled/knot \
+    owner-did="$(prompt_value '  Knot owner DID (did:plc:...)')" \
+    contact-email="$(prompt_value '  Contact email the knot publishes')" \
+    master-key="$(openssl rand -base64 32)"
+fi
+
+if section tangled/atcr; then
+  log "  atcr.io pulls need an atproto login: your handle + an app password"
+  log "  (bsky.app or tangled.org -> Settings -> App passwords)."
+  vault kv put kv/tangled/atcr \
+    username="$(prompt_value '  atproto handle')" \
+    app-password="$(prompt_secret '  App password')"
+fi
+
 if section harbor/admin; then
   vault kv put kv/harbor/admin password="$(prompt_secret '  Harbor admin password')"
 fi

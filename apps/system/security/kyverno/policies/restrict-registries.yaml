@@ -17,8 +17,9 @@ spec:
           - resources:
               kinds: [Pod]
       validate:
-        message: "Images must come from an approved registry: docker.io, ghcr.io, quay.io, registry.k8s.io, gcr.io, registry.urosevicvuk.dev."
+        # atcr.io: the atproto registry Tangled publishes its knot image to.
+        message: "Images must come from an approved registry: docker.io, ghcr.io, quay.io, registry.k8s.io, gcr.io, registry.urosevicvuk.dev, atcr.io/tangled.org."
         pattern:
           spec:
             containers:
-              - image: "docker.io/* | ghcr.io/* | quay.io/* | registry.k8s.io/* | gcr.io/* | registry.urosevicvuk.dev/*"
+              - image: "docker.io/* | ghcr.io/* | quay.io/* | registry.k8s.io/* | gcr.io/* | registry.urosevicvuk.dev/* | atcr.io/tangled.org/*"
