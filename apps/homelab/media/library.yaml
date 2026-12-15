@@ -1,0 +1,23 @@
+# The media library: one CephFS volume (erasure-coded media pool, see rook-ceph
+# cluster-values.yaml) that every app in this namespace mounts at once.
+#
+#   /movies  /shows   Jellyfin
+#   /music            Navidrome (and Jellyfin, if you add a music library there)
+#
+# Files get in through the file browser (files.urosevicvuk.dev), which writes
+# as uid 1000, the user every app here runs as. Jellyfin and Navidrome mount
+# it read-only.
+#
+# Size is a quota, not an allocation: raise it online as the library grows.
+# Retain: deleting this claim leaves the data (and the PV) behind.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media-library
+  namespace: media
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: ceph-filesystem-media
+  resources:
+    requests:
+      storage: 1Ti

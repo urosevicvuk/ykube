@@ -11,9 +11,8 @@ metadata:
 spec:
   description: |
     Personal self-hosted services on urosevicvuk.dev (excalidraw, opencloud,
-    stirling-pdf, vaultwarden, immich, paperless-ngx, actualbudget, ghostfolio,
-    twenty-crm, atuin, romm, jellyfin + navidrome in `media`). No
-    cluster-scoped resources permitted; these
+    stirling-pdf, vaultwarden, immich, n8n, ntfy, glance, romm, and the
+    media apps). No cluster-scoped resources permitted; these
     are pure workloads.
   sourceRepos:
     - https://github.com/urosevicvuk/ykube

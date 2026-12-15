@@ -1,0 +1,162 @@
+# Jellyfin (12.x is the old 10.11 line; the project dropped the "10.").
+#
+# No GPU in the firelinks (Xeon E5, no iGPU): transcoding is software only.
+# Fine for direct play and a few 1080p transcodes; 4K HDR tone mapping is
+# expensive. Hardware transcoding later = a GPU card plus a device plugin.
+#
+# After the first start, in the web UI:
+#   - libraries: Movies -> /media/movies, Shows -> /media/shows
+#   - Dashboard -> Networking -> Known proxies: the pod CIDR 10.244.0.0/16
+#     so client IPs come from Envoy's X-Forwarded-For
+# Users are Jellyfin's own: TV and phone apps can't do an authentik login.
+---
+# config: users, watch history, the library database. 3-copy tier.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jellyfin-config
+  namespace: media
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ceph-block
+  resources:
+    requests:
+      storage: 20Gi
+---
+# cache: transcodes and image cache. Disposable: 2-copy tier.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jellyfin-cache
+  namespace: media
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ceph-block-2x
+  resources:
+    requests:
+      storage: 30Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jellyfin
+  namespace: media
+spec:
+  type: ClusterIP
+  selector:
+    app: jellyfin
+  ports:
+    - name: http
+      port: 8096
+      targetPort: 8096
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jellyfin
+  namespace: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # RWO volumes; rolling would deadlock on volume attach
+  selector:
+    matchLabels:
+      app: jellyfin
+  template:
+    metadata:
+      labels:
+        app: jellyfin
+        app.kubernetes.io/name: jellyfin
+    spec:
+      # Jellyfin reads JELLYFIN_* env as config; keep the Service's
+      # JELLYFIN_PORT=tcp://... and friends out.
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: jellyfin
+          image: ghcr.io/jellyfin/jellyfin:12.4
+          env:
+            - name: TZ
+              value: Europe/Belgrade
+            - name: JELLYFIN_PublishedServerUrl
+              value: https://jellyfin.urosevicvuk.dev
+          ports:
+            - containerPort: 8096
+              name: http
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: cache
+              mountPath: /cache
+            - name: library
+              mountPath: /media
+              readOnly: true
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            # No CPU limit: software transcoding takes what it can get.
+            limits:
+              memory: 8Gi
+          # A version upgrade migrates the library database first.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8096
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8096
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8096
+            periodSeconds: 30
+            failureThreshold: 5
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: jellyfin-config
+        - name: cache
+          persistentVolumeClaim:
+            claimName: jellyfin-cache
+        - name: library
+          persistentVolumeClaim:
+            claimName: media-library
+---
+# Tailnet-only, like the other personal apps (TV/phone clients join the
+# tailnet).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: jellyfin
+  namespace: media
+  annotations:
+    external-dns.kubernetes.io/cloudflare-proxied: "false"
+spec:
+  parentRefs:
+    - name: gateway-internal
+      namespace: envoy-gateway-system
+      group: gateway.networking.k8s.io
+      kind: Gateway
+  hostnames:
+    - jellyfin.urosevicvuk.dev
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: jellyfin
+          port: 8096
+          group: ""
+          kind: Service
+          weight: 1
