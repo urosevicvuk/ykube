@@ -7,15 +7,13 @@
 #             gateway, because tangled.org and the atproto relays connect to
 #             it and its identity is did:web:knot.urosevicvuk.dev. Git over
 #             SSH on the tailnet only (service.yaml).
-#   spindle   the CI runner, NOT a pod: it runs NixOS microVMs under KVM and
-#             ships only as a NixOS module, so it runs on firelink3 from ynix
-#             (modules/features/server/spindle.nix). spindle.yaml routes
-#             spindle.urosevicvuk.dev to it over the mesh.
+#   spindle   the CI runner: not deployed yet. It ships only as a NixOS module
+#             (microVMs under KVM), so it waits for a NixOS VM under KubeVirt.
+#             Until then the knot works on its own; repos just have no CI.
 #   identity  your atproto account (DID). tangled.org itself, no appview here.
 #
-# After the first sync: register the knot at tangled.org/settings/knots and
-# the spindle at tangled.org/settings/spindles (each has a "retry" button
-# that verifies it), then pick the spindle per repo in its Pipelines settings.
+# After the first sync: register the knot at tangled.org/settings/knots (its
+# "retry" button verifies it).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: tangled
@@ -27,7 +25,6 @@ resources:
   - deployment.yaml
   - service.yaml
   - httproute.yaml
-  - spindle.yaml
 
 labels:
   - includeSelectors: false
