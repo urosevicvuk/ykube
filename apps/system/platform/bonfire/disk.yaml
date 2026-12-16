@@ -1,0 +1,36 @@
+# bonfire's root disk. Seeded ONCE with ynix's image; after that it's a normal
+# NixOS disk that `nixos-rebuild --target-host` updates in place.
+#
+#   Block mode + ReadWriteMany: required for live migration (source and
+#     target node attach the same RBD image while memory is copied over).
+#   ceph-block-2x: the nix store and CI scratch are rebuildable, and the
+#     only real secret (the spindle's signing key) lives in sops.
+#
+# Seed it (from ynix, on the tailnet, with virtctl):
+#   nix build .#bonfire-image
+#   kubectl -n cdi port-forward svc/cdi-uploadproxy 8443:443
+#   virtctl image-upload dv bonfire-root -n bonfire --no-create \
+#     --image-path result/bonfire.qcow2 \
+#     --uploadproxy-url https://localhost:8443 --insecure
+# The VM starts by itself once the upload finishes.
+#
+# Never pruned or deleted by Argo: removing this file must not take the disk
+# with it. To re-seed from scratch, delete the DataVolume by hand; Argo
+# recreates it empty and waiting for an upload.
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: DataVolume
+metadata:
+  name: bonfire-root
+  namespace: bonfire
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true,Prune=false,Delete=false
+spec:
+  source:
+    upload: {}
+  storage:
+    storageClassName: ceph-block-2x
+    accessModes: [ReadWriteMany]
+    volumeMode: Block
+    resources:
+      requests:
+        storage: 150Gi

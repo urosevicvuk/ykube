@@ -1,0 +1,58 @@
+# The bonfire VM. Always running: KubeVirt restarts it if it stops, and
+# moves it live when its node drains.
+#
+# Console (boot problems, no network): virtctl console bonfire -n bonfire
+# Move it by hand:                     virtctl migrate bonfire -n bonfire
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: bonfire
+  namespace: bonfire
+spec:
+  runStrategy: Always
+  template:
+    metadata:
+      labels:
+        app: bonfire
+        app.kubernetes.io/name: bonfire
+    spec:
+      evictionStrategy: LiveMigrate
+      # Let a running CI job's microVMs shut down with the VM.
+      terminationGracePeriodSeconds: 180
+      domain:
+        cpu:
+          cores: 16
+          # The default host-model CPU, plus VMX passed through so bonfire
+          # can run its own VMs (the spindle's microVMs). The firelinks have
+          # nested KVM on and identical CPUs, so this still live-migrates.
+          features:
+            - name: vmx
+              policy: require
+        memory:
+          guest: 48Gi
+        devices:
+          disks:
+            - name: root
+              bootOrder: 1
+              disk:
+                bus: virtio
+          interfaces:
+            # Pod networking behind NAT: the VM gets the pod's traffic, and
+            # Services select the virt-launcher pod (labels above). No ports
+            # listed = every port is forwarded in.
+            - name: default
+              masquerade: {}
+          rng: {}
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: root
+          dataVolume:
+            name: bonfire-root
+      # Ready once SSH answers: gates the Services' endpoints.
+      readinessProbe:
+        tcpSocket:
+          port: 22
+        initialDelaySeconds: 30
+        periodSeconds: 10

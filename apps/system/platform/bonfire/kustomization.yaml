@@ -1,0 +1,48 @@
+# bonfire: a NixOS VM running in the cluster under KubeVirt
+# (apps/system/virtualization). The home for Nix-native work that needs a
+# real NixOS machine rather than a container: first the Tangled spindle (CI
+# runner for the knot in apps/system/platform/tangled), which runs every job
+# in its own NixOS microVM.
+#
+# Its OS config is ynix's `bonfire` host (modules/hosts/bonfire); this app is
+# only the machine: disk, CPU/RAM, network. Being a pod, it isn't tied to a
+# firelink: a node drain live-migrates it (disk on shared Ceph storage).
+#
+# What lives where:
+#   disk.yaml       the root disk, seeded once from ynix's image
+#   vm.yaml         the VirtualMachine (16 vCPU / 48 GiB, nested KVM)
+#   service.yaml    SSH on the tailnet (deploys), the spindle in-cluster
+#   httproute.yaml  spindle.urosevicvuk.dev on the public gateway
+#
+# First boot: disk.yaml has the upload command; ynix hosts/bonfire has the
+# rest (sops key, first deploy).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: bonfire
+
+resources:
+  - namespace.yaml
+  - disk.yaml
+  - vm.yaml
+  - service.yaml
+  - httproute.yaml
+
+# The DataVolume and VirtualMachine CRDs come from the cdi and kubevirt apps;
+# skip the dry-run until they exist (see rook-ceph/kustomization.yaml).
+patches:
+  - target:
+      group: kubevirt.io
+      kind: VirtualMachine
+    patch: |
+      apiVersion: kubevirt.io/v1
+      kind: VirtualMachine
+      metadata:
+        name: any
+        annotations:
+          argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/part-of: platform
+      app.kubernetes.io/managed-by: argocd

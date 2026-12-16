@@ -1,0 +1,37 @@
+# SSH, tailnet only: bonfire.<tailnet>.ts.net:22, for `nixos-rebuild
+# --target-host` deploys from ynix and logging in. Same ProxyGroup as
+# gateway-internal (apps/system/networking/tailscale-operator). bonfire runs
+# no Tailscale itself.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bonfire-ssh
+  namespace: bonfire
+  annotations:
+    tailscale.com/proxy-group: gateway-ingress
+    tailscale.com/hostname: bonfire
+    tailscale.com/tags: "tag:k8s-ingress"
+spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
+  selector:
+    app: bonfire
+  ports:
+    - name: ssh
+      port: 22
+      targetPort: 22
+---
+# The spindle's HTTP/websocket API, behind httproute.yaml.
+apiVersion: v1
+kind: Service
+metadata:
+  name: spindle
+  namespace: bonfire
+spec:
+  type: ClusterIP
+  selector:
+    app: bonfire
+  ports:
+    - name: http
+      port: 6555
+      targetPort: 6555

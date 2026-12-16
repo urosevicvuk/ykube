@@ -1,0 +1,8 @@
+# Privileged, like rook-ceph: virt-launcher pods (QEMU) don't fit the
+# baseline/restricted pod security profiles.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bonfire
+  labels:
+    pod-security.kubernetes.io/enforce: privileged

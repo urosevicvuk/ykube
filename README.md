@@ -52,8 +52,9 @@ ykube/
 │   │   ├── security/         #     vault, external-secrets, authentik, kyverno, tenant-guardrails
 │   │   ├── storage/          #     rook-ceph (block + S3), cloudnative-pg (+ barman plugin), dragonfly-operator
 │   │   ├── networking/       #     cilium, cert-manager, external-dns, cloudflared, envoy (+ gateway-external, gateway-internal), tailscale-operator
-│   │   ├── platform/         #     harbor, forgejo, tangled (knot), attic, argo-workflows, argo-events
-│   │   └── observability/    #     kube-prometheus-stack, loki, alloy, tempo, pyroscope
+│   │   ├── platform/         #     harbor, forgejo, tangled (knot), attic, bonfire (NixOS VM: spindle), argo-workflows, argo-events
+│   │   ├── observability/    #     kube-prometheus-stack, loki, alloy, tempo, pyroscope
+│   │   └── virtualization/   #     kubevirt, cdi (VMs as pods; disks on Ceph, live migration)
 │   ├── homelab/              #   personal apps on urosevicvuk.dev (excalidraw, opencloud, stirling-pdf, ...)
 │   └── archive/              #   parked apps, not deployed (tetragon: see its kustomization for how to bring it back)
 ├── tenants/                  # what each TENANT gets: <name>/tenant.yaml (+ <name>/apps/ when hosted here); README = the model
