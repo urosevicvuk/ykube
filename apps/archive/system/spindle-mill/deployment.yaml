@@ -1,0 +1,112 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spindle-mill
+  namespace: tangled
+spec:
+  # One mill: it owns the SQLite database and the executor sessions.
+  replicas: 1
+  strategy:
+    type: Recreate   # RWO volume; rolling would deadlock on volume attach
+  selector:
+    matchLabels:
+      app: spindle-mill
+  template:
+    metadata:
+      labels:
+        app: spindle-mill
+        app.kubernetes.io/name: spindle-mill
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 65532
+        runAsGroup: 65532
+        runAsNonRoot: true
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: spindle
+          # github.com/urosevicvuk/tangled-k8s; bump with the executors (ynix).
+          image: ghcr.io/urosevicvuk/tangled-spindle:1.20.2@sha256:1041d29c04667e230fc5a1b1aa7f329254d1110b9aca73240f9bd8a1a6560d55
+          envFrom:
+            - configMapRef:
+                name: spindle-mill
+          env:
+            - name: SPINDLE_SERVER_OWNER
+              valueFrom:
+                secretKeyRef:
+                  name: spindle-mill
+                  key: SPINDLE_SERVER_OWNER
+            - name: SPINDLE_CONTACT_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: spindle-mill
+                  key: SPINDLE_CONTACT_EMAIL
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: spindle-artifacts
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: spindle-artifacts
+                  key: AWS_SECRET_ACCESS_KEY
+          ports:
+            - containerPort: 6555
+              name: http
+            - containerPort: 9091
+              name: metrics
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/spindle
+            - name: secrets
+              mountPath: /secrets
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 2Gi
+          startupProbe:
+            httpGet:
+              path: /_health
+              port: 6555
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /_health
+              port: 6555
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /_health
+              port: 6555
+            periodSeconds: 30
+            failureThreshold: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: spindle-data
+        - name: secrets
+          secret:
+            secretName: spindle-mill
+            defaultMode: 0400
+            items:
+              - key: signing-key.pem
+                path: signing-key.pem
+              - key: attic-key.pem
+                path: attic-key.pem
+        - name: tmp
+          emptyDir: {}

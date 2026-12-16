@@ -1,0 +1,19 @@
+# The spindle API, logs and /mill (the executors' websocket). Executors dial
+# ws://spindle.tangled.svc.cluster.local:6555/mill; the public route is
+# httproute.yaml.
+apiVersion: v1
+kind: Service
+metadata:
+  name: spindle
+  namespace: tangled
+spec:
+  type: ClusterIP
+  selector:
+    app: spindle-mill
+  ports:
+    - name: http
+      port: 6555
+      targetPort: 6555
+    - name: metrics
+      port: 9091
+      targetPort: 9091

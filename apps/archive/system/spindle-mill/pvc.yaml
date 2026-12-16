@@ -1,0 +1,13 @@
+# SQLite (repos, pipelines, jobs, executor tokens), repo checkouts and the
+# event cursor. Losing it means re-registering executors; 3-copy tier.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: spindle-data
+  namespace: tangled
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ceph-block
+  resources:
+    requests:
+      storage: 10Gi

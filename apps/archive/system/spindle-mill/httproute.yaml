@@ -1,12 +1,13 @@
-# Public, like the knot: tangled.org and the knot call the spindle (job
-# events, the log websocket), and its identity is
-# did:web:spindle.urosevicvuk.dev. Answers once ynix has turned the spindle
-# on (hosts/bonfire, step 4).
+# Public, like the knot: tangled.org and the knot call the spindle (events,
+# the log websocket), and its identity is did:web:spindle.urosevicvuk.dev.
+# /mill (executors) is reachable here too, token-authenticated: in-cluster
+# executors use the Service, ones elsewhere could use
+# wss://spindle.urosevicvuk.dev/mill.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
   name: spindle
-  namespace: bonfire
+  namespace: tangled
 spec:
   parentRefs:
     - name: gateway-external

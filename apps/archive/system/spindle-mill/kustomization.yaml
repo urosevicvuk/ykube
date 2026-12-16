@@ -1,0 +1,41 @@
+# ARCHIVED 2026-12-16, never deployed: the knot runs without CI for now, and
+# the bonfire pool only builds. Tested locally (podman): the image starts as
+# a mill, answers /_health, follows the network, and registers executors
+# with `spindle mill executor add --token-file /dev/stdin`.
+#
+# The whole working setup is on branch feat/spindle-fleet: this mill inside
+# the tangled app (apps/system/platform/tangled/mill/, knot files moved to
+# knot/), the bonfire pool as its executors (executor tokens and the CI
+# bucket's credentials on bonfire's secrets disk), Vault entries
+# (kv/tangled/spindle, kv/tangled/executors) and ynix's executor wiring
+# (ynix branch feat/bonfire, or modules/hosts/bonfire/_executor.nix). Images
+# and the executor module: github.com/urosevicvuk/tangled-k8s.
+#
+# To bring it back: start from that branch (rebase it on main) rather than
+# from this folder alone.
+#
+# The spindle MILL: Tangled's CI, minus the running. It follows repo events
+# from the network, compiles .tangled/workflows/*.yml and places each
+# workflow on an executor (the bonfire pool, ../bonfire), which connect to
+# it at ws://spindle.tangled.svc.cluster.local:6555/mill. It also serves the
+# spindle API and logs as spindle.urosevicvuk.dev (did:web identity, signed
+# with the key in Vault), and signs attic tokens for per-repository caches.
+#
+# Needs no KVM, QEMU or Docker, so it's an ordinary pod: the spindle from
+# tangled-k8s (github.com/urosevicvuk/tangled-k8s), patched so its S3 client
+# can use path-style URLs against Ceph RGW.
+#
+# State: SQLite (repos, pipelines, jobs, executor tokens) on a PVC; logs and
+# artifacts in a Ceph S3 bucket shared with the executors.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - bucket.yaml
+  - bonfire-access.yaml
+  - secrets.yaml
+  - config.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - httproute.yaml

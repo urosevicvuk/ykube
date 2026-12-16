@@ -1,0 +1,45 @@
+# The mill's settings. Names and defaults follow Tangled's NixOS module for
+# role=mill (tangled-k8s pins the release); only what differs from upstream's
+# defaults is set. Secrets (owner, contact, key paths' contents) come from
+# secrets.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spindle-mill
+  namespace: tangled
+data:
+  SPINDLE_ROLE: mill
+  SPINDLE_SERVER_HOSTNAME: spindle.urosevicvuk.dev
+  SPINDLE_SERVER_LISTEN_ADDR: "0.0.0.0:6555"
+  SPINDLE_SERVER_METRICS_LISTEN_ADDR: "0.0.0.0:9091"
+  SPINDLE_SERVER_DB_PATH: /var/lib/spindle/spindle.db
+  SPINDLE_SERVER_REPO_DIR: /var/lib/spindle/repos
+  SPINDLE_SERVER_HYDRANT_DIR: /var/lib/spindle/hydrant
+  SPINDLE_SERVER_KEY_PATH: /secrets/signing-key.pem
+  # Only the owner (and its allow-list) runs CI.
+  SPINDLE_SERVER_ADMISSION: closed
+  # Pipelines at once across the fleet; executors add their own seat limits.
+  SPINDLE_SERVER_MAX_JOB_COUNT: "8"
+
+  # Upstream's default is 5 minutes.
+  SPINDLE_MICROVM_PIPELINES_WORKFLOW_TIMEOUT: 30m
+  SPINDLE_NIXERY_PIPELINES_WORKFLOW_TIMEOUT: 30m
+
+  # Logs and artifacts: the bucket shared with the executors (bucket.yaml),
+  # path-style (the tangled-k8s patch) because in-cluster RGW has no
+  # wildcard bucket DNS.
+  SPINDLE_MILL_ARTIFACT_STORE: s3
+  SPINDLE_ARTIFACT_STORES_S3_BUCKET: spindle-artifacts
+  SPINDLE_ARTIFACT_STORES_S3_REGION: us-east-1
+  SPINDLE_ARTIFACT_STORES_DISK_DIR: /var/lib/spindle/logs
+  AWS_ENDPOINT_URL_S3: http://rook-ceph-rgw-ceph-objectstore.rook-ceph.svc:80
+  AWS_S3_USE_PATH_STYLE: "true"
+  AWS_REGION: us-east-1
+
+  # Nix caches. Each repository gets its own cache in the one attic, with
+  # tokens the mill signs; guests also read ynix's cache and cache.nixos.org.
+  SPINDLE_NIX_CACHE_ATTIC_URL: http://attic.attic.svc.cluster.local:8080
+  SPINDLE_NIX_CACHE_ATTIC_KEY_PATH: /secrets/attic-key.pem
+  SPINDLE_NIX_CACHE_RETENTION: 336h
+  SPINDLE_NIX_CACHE_READ_URLS: https://cache.nixos.org,http://attic.attic.svc.cluster.local:8080/ynix
+  SPINDLE_NIX_CACHE_TRUSTED_PUBLIC_KEYS: cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=,ynix:VPR2k/YSbrtzYc/BR6P8cMYNSLodqx+7juUY/V8EFDA=

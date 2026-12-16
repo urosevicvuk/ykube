@@ -1,18 +1,24 @@
-# The spindle's HTTP/websocket API, behind httproute.yaml. It runs on
-# bonfire1 only: one spindle is one identity (did:web:spindle.urosevicvuk.dev)
-# with its own job database, so it can't be spread over the three. To move
-# it, move the selector here and ynix's spindle settings together.
-# (Each bonfire's SSH Service is in its bonfireN.yaml.)
+# SSH on the tailnet: bonfire.<tailnet>.ts.net:22, the Nix remote builder.
+# Every copy shares one host key (secrets.yaml), so with several copies this
+# one name spreads builds over them. To reach one specific copy (an nh
+# deploy to each), ynix's SSH config tunnels `bonfire-N` through the
+# Kubernetes API instead (virtctl port-forward). Same ProxyGroup as
+# gateway-internal (apps/system/networking/tailscale-operator).
 apiVersion: v1
 kind: Service
 metadata:
-  name: spindle
+  name: bonfire-ssh
   namespace: bonfire
+  annotations:
+    tailscale.com/proxy-group: gateway-ingress
+    tailscale.com/hostname: bonfire
+    tailscale.com/tags: "tag:k8s-ingress"
 spec:
-  type: ClusterIP
+  type: LoadBalancer
+  loadBalancerClass: tailscale
   selector:
-    app.kubernetes.io/instance: bonfire1
+    app: bonfire
   ports:
-    - name: http
-      port: 6555
-      targetPort: 6555
+    - name: ssh
+      port: 22
+      targetPort: 22

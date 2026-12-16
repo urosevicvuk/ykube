@@ -1,0 +1,15 @@
+# Workflow logs and artifacts, shared by the mill and every executor (a mill
+# fleet needs one artifact store all of them reach). Rook creates Secret
+# `spindle-artifacts` (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY), used by the
+# mill (deployment.yaml) and copied to the bonfire pool for its executors
+# (mill/bonfire-access.yaml grants that read).
+apiVersion: objectbucket.io/v1alpha1
+kind: ObjectBucketClaim
+metadata:
+  name: spindle-artifacts
+  namespace: tangled
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  bucketName: spindle-artifacts
+  storageClassName: ceph-bucket

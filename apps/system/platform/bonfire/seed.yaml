@@ -1,7 +1,6 @@
-# The seed: ynix's bonfire image, uploaded ONCE. Never booted itself; each
-# bonfire's disk (bonfireN.yaml) is a Ceph copy-on-write clone of it, made by
-# CDI. Every clone boots for the first time on its own, so each VM generates
-# its own SSH host key (and so its own sops identity).
+# The seed: ynix's bonfire image, uploaded ONCE and never booted itself.
+# Every bonfire's root disk is a Ceph copy-on-write clone of it (pool.yaml),
+# made by CDI as soon as it's in.
 #
 # Upload (from ynix, on the tailnet, with virtctl):
 #   nom build '.#bonfire-image'
@@ -9,17 +8,12 @@
 #   virtctl image-upload dv bonfire-seed -n bonfire --no-create \
 #     --image-path result/bonfire.qcow2 \
 #     --uploadproxy-url https://localhost:8443 --insecure
-# The three clones are made as soon as it's in, and the VMs boot.
 #
-# Rebuild one bonfire from scratch: delete its DataVolume
-# (kubectl -n bonfire delete dv bonfireN); Argo recreates it as a fresh clone.
-# It gets a new host key: redo its sops step (ynix hosts/bonfire).
+# Rebuild one copy from scratch: delete its DataVolume
+# (kubectl -n bonfire delete dv bonfire-root-N); the pool re-clones it.
 #
-# Same storage class and Block mode as the clones, so CDI can use a CSI
-# clone (a thin RBD clone) instead of copying bytes. Small: the image is
-# ~4.5 GiB; the clones are grown to their own size.
-#
-# Never pruned or deleted by Argo.
+# Same class and Block mode as the clones, so CDI makes thin RBD clones
+# instead of copying. Never pruned or deleted by Argo.
 apiVersion: cdi.kubevirt.io/v1beta1
 kind: DataVolume
 metadata:
