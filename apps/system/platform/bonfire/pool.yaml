@@ -1,0 +1,116 @@
+# The bonfire pool. Copies are named bonfire-0, bonfire-1, ... (KubeVirt's
+# DHCP hands each its name as hostname); each gets a root disk cloned from
+# the seed (bonfire-root-N) and the shared secrets disk.
+#
+# Sizing: 40 vCPU / 32 GiB each (half a firelink's threads). CPU is
+# overcommitted: 8 requested, idle vCPUs cost nothing, builds burst into idle
+# cores. Memory is real and reserved: builds need ~1-2 GiB per parallel
+# compile, and ynix caps each copy at 4 builds x 10 cores. Changing cores or
+# memory restarts the copies.
+#
+# Console: virtctl console bonfire-0 -n bonfire
+# Move one: virtctl migrate bonfire-0 -n bonfire
+apiVersion: pool.kubevirt.io/v1beta1
+kind: VirtualMachinePool
+metadata:
+  name: bonfire
+  namespace: bonfire
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bonfire
+  virtualMachineTemplate:
+    metadata:
+      labels:
+        app: bonfire
+    spec:
+      runStrategy: Always
+      dataVolumeTemplates:
+        # A clone of the seed, grown to 150 GiB on first boot. Block + RWX
+        # for live migration. Rebuildable (a nix store), so 2 copies.
+        - metadata:
+            name: bonfire-root
+          spec:
+            source:
+              pvc:
+                name: bonfire-seed
+                namespace: bonfire
+            storage:
+              storageClassName: ceph-block-2x
+              accessModes: [ReadWriteMany]
+              volumeMode: Block
+              resources:
+                requests:
+                  storage: 150Gi
+      template:
+        metadata:
+          labels:
+            app: bonfire
+            app.kubernetes.io/name: bonfire
+        spec:
+          evictionStrategy: LiveMigrate
+          # Let running builds stop cleanly.
+          terminationGracePeriodSeconds: 180
+          # Spread copies over the firelinks, softly: a drain can put two on
+          # one host (a hard rule would leave the drained one nowhere to go).
+          affinity:
+            podAntiAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  podAffinityTerm:
+                    topologyKey: kubernetes.io/hostname
+                    labelSelector:
+                      matchLabels:
+                        app: bonfire
+          domain:
+            cpu:
+              cores: 40
+              # Host-model CPU plus VMX: nested KVM for builds that boot VMs
+              # (NixOS tests, the `kvm` system feature). The firelinks have it
+              # on and identical CPUs, so this migrates.
+              features:
+                - name: vmx
+                  policy: require
+            memory:
+              guest: 32Gi
+            resources:
+              requests:
+                cpu: "8"
+            devices:
+              autoattachGraphicsDevice: false
+              blockMultiQueue: true
+              networkInterfaceMultiqueue: true
+              disks:
+                # Raw RBD block device: cache=none, io=native, discard passed
+                # through (the guest's weekly fstrim frees Ceph space).
+                - name: root
+                  bootOrder: 1
+                  dedicatedIOThread: true
+                  disk:
+                    bus: virtio
+                # Secret `bonfire` (secrets.yaml) as a read-only ISO disk,
+                # found in the guest by serial (/dev/disk/by-id/virtio-<serial>).
+                - name: secrets
+                  serial: bonfire-secrets
+                  disk:
+                    bus: virtio
+              interfaces:
+                - name: default
+                  masquerade: {}
+              rng: {}
+          networks:
+            - name: default
+              pod: {}
+          volumes:
+            - name: root
+              dataVolume:
+                name: bonfire-root
+            - name: secrets
+              secret:
+                secretName: bonfire
+          readinessProbe:
+            tcpSocket:
+              port: 22
+            initialDelaySeconds: 30
+            periodSeconds: 10

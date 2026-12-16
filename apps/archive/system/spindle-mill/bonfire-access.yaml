@@ -1,0 +1,27 @@
+# The bonfire pool (apps/system/platform/bonfire) runs the executors, which
+# share the CI bucket with the mill. This lets bonfire's External Secrets
+# store read that bucket's credentials Secret, and nothing else here.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: bonfire-read-spindle-artifacts
+  namespace: tangled
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [spindle-artifacts]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bonfire-read-spindle-artifacts
+  namespace: tangled
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: bonfire-read-spindle-artifacts
+subjects:
+  - kind: ServiceAccount
+    name: tangled-secrets-reader
+    namespace: bonfire

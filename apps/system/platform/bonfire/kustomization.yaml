@@ -1,27 +1,21 @@
-# bonfire1/2/3: NixOS VMs running in the cluster under KubeVirt
-# (apps/system/virtualization), one per firelink. The home for Nix-native
-# work that needs a real NixOS machine rather than a container: the Tangled
-# spindle (CI runner for the knot in apps/system/platform/tangled) on
-# bonfire1, and Nix builds on all three.
+# bonfire: a pool of identical NixOS VMs (KubeVirt), the cluster's Nix
+# remote builders. Builds are offloaded to them over SSH, and every copy
+# pushes what it builds to attic's `ynix` cache, which every machine
+# substitutes from. Their OS is ynix's `bonfire` host: one config for every
+# copy.
 #
-# Their OS configs are ynix's bonfire1/2/3 hosts (modules/hosts/bonfire);
-# this app is only the machines: disks, CPU/RAM, network. Being pods, they
-# aren't tied to a firelink: a node drain live-migrates its bonfire to
-# another host (disks on shared Ceph storage).
+# Being pods, the copies aren't tied to a firelink: a node drain
+# live-migrates them (disks on shared Ceph storage).
 #
-# Sizing: 32 vCPU / 64 GiB each. CPU is overcommitted (8 requested each,
-# bursting into idle cores); memory is real. During a drain one host carries
-# two (128 GiB) next to its usual ~35 GiB, out of ~220 GiB.
+# Scale: `replicas` in pool.yaml. A new copy is a clone of the seed that
+# finds its secrets (shared SSH host key, attic token) on its secrets disk
+# and starts building; nothing per copy to set up. With more than one copy,
+# the tailnet name spreads builds over them.
 #
-# What lives where:
-#   seed.yaml          the seed disk: ynix's image, uploaded once
-#   bonfireN.yaml      a VM: its disk (a clone of the seed), the VM, its SSH
-#                      on the tailnet (bonfireN.<tailnet>.ts.net)
-#   service.yaml       the spindle, in-cluster (bonfire1)
-#   httproute.yaml     spindle.urosevicvuk.dev on the public gateway
-#
-# First boot: seed.yaml has the upload command; ynix hosts/bonfire has the
-# rest (sops keys, first deploy).
+#   seed.yaml      the seed disk: ynix's bonfire-image, uploaded once
+#   pool.yaml      the VirtualMachinePool: bonfire-0, bonfire-1, ...
+#   secrets.yaml   SSH host key + attic token, mounted into every copy
+#   service.yaml   SSH on the tailnet (remote builds, deploys)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: bonfire
@@ -29,21 +23,19 @@ namespace: bonfire
 resources:
   - namespace.yaml
   - seed.yaml
-  - bonfire1.yaml
-  - bonfire2.yaml
-  - bonfire3.yaml
+  - secrets.yaml
+  - pool.yaml
   - service.yaml
-  - httproute.yaml
 
-# The DataVolume and VirtualMachine CRDs come from the cdi and kubevirt apps;
-# skip the dry-run until they exist (see rook-ceph/kustomization.yaml).
+# The VirtualMachinePool CRD comes from the kubevirt app, the DataVolume's
+# from cdi: skip the dry-run until they exist (see rook-ceph/kustomization.yaml).
 patches:
   - target:
-      group: kubevirt.io
-      kind: VirtualMachine
+      group: pool.kubevirt.io
+      kind: VirtualMachinePool
     patch: |
-      apiVersion: kubevirt.io/v1
-      kind: VirtualMachine
+      apiVersion: pool.kubevirt.io/v1beta1
+      kind: VirtualMachinePool
       metadata:
         name: any
         annotations:
