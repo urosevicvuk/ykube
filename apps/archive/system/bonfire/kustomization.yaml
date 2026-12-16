@@ -1,3 +1,19 @@
+# ARCHIVED 2026-12-16, never booted. What stopped it: CDI's upload (and
+# later QEMU) run as uid 107 and couldn't open the Block-mode disk
+# (root:disk 0660), so the seed upload failed with a misleading "A larger PVC
+# is required ... available storage -1". The fix is RKE2's
+# `nonroot-devices: true` on every node, on ynix branch feat/bonfire-builders
+# (modules/features/server/rke2.nix; also the bonfire host config, attic
+# push, and remote builders pointed at it).
+#
+# Vault entries it reads already exist (kv/bonfire/ssh, kv/bonfire/attic;
+# secrets.yaml has how they were made).
+#
+# To bring it back: roll nonroot-devices out to the firelinks, then
+# `git mv apps/archive/system/bonfire apps/system/platform/`, upload the seed
+# (seed.yaml), and merge the ynix branch once bonfire's tailnet IP is pinned
+# in features/system/tailscale.nix (no MagicDNS on the tailnet).
+#
 # bonfire: a pool of identical NixOS VMs (KubeVirt), the cluster's Nix
 # remote builders. Builds are offloaded to them over SSH, and every copy
 # pushes what it builds to attic's `ynix` cache, which every machine

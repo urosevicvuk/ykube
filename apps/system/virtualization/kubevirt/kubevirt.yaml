@@ -30,7 +30,7 @@ spec:
     evictionStrategy: LiveMigrate
     migrations:
       # Throttle a VM's vCPUs if it dirties memory faster than the copy, so
-      # busy VMs (bonfire mid-build) still converge.
+      # busy VMs (a build in progress) still converge.
       allowAutoConverge: true
       parallelMigrationsPerCluster: 2
       parallelOutboundMigrationsPerNode: 1

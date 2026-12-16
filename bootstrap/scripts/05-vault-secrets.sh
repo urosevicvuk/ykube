@@ -130,27 +130,6 @@ if section tangled/atcr; then
     app-password="$(prompt_secret '  App password')"
 fi
 
-# The bonfire pool's shared SSH host key. Its public half goes into ynix
-# (known_hosts for remote builds and deploys); printed below.
-if section bonfire/ssh; then
-  tmpkey="$(mktemp -d)"
-  ssh-keygen -q -t ed25519 -N '' -C bonfire -f "${tmpkey}/key"
-  vault kv put kv/bonfire/ssh \
-    ssh-host-key="$(cat "${tmpkey}/key")" \
-    ssh-host-key-pub="$(cat "${tmpkey}/key.pub")"
-  log "  bonfire public host key (for ynix): $(cat "${tmpkey}/key.pub")"
-  rm -rf "${tmpkey}"
-fi
-
-# The bonfire pool pushes what it builds to attic's `ynix` cache. Attic makes
-# the token itself (it holds the signing key, kv/attic/jwt):
-#   kubectl -n attic exec deploy/attic -- atticadm -f /etc/attic/server.toml \
-#     make-token --sub bonfire --validity 10y --pull ynix --push ynix
-if section bonfire/attic; then
-  vault kv put kv/bonfire/attic \
-    token="$(prompt_secret '  attic token for bonfire (push+pull ynix; command above)')"
-fi
-
 if section harbor/admin; then
   vault kv put kv/harbor/admin password="$(prompt_secret '  Harbor admin password')"
 fi
