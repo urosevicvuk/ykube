@@ -1,7 +1,7 @@
 # KubeVirt: virtual machines as Kubernetes workloads. A VirtualMachine runs
 # QEMU/KVM inside a `virt-launcher` pod, so it schedules, gets Services and
-# moves between nodes like any pod. First user: bonfire
-# (apps/system/platform/bonfire), the NixOS VM for Nix-native work.
+# moves between nodes like any pod. No VMs run yet: the bonfire builder pool
+# is parked in apps/archive/system/bonfire.
 #
 # The operator bundle (CRDs, operator, RBAC, its own privileged `kubevirt`
 # namespace) is the release's kubectl-apply file, as a remote resource like
@@ -9,7 +9,11 @@
 # the virt-handler DaemonSet from the KubeVirt CR (kubevirt.yaml).
 #
 # Host requirements, already met by the firelinks (ynix): /dev/kvm, and
-# kvm_intel nested=1 so VMs can run their own VMs (bonfire's CI microVMs).
+# kvm_intel nested=1 so VMs can run their own VMs.
+# NOT yet met: VM disks in Block mode (needed for live migration) need RKE2's
+# `nonroot-devices: true` on every node, because QEMU and CDI's importers run
+# as uid 107 and block devices are root:disk 0660 otherwise. It's on ynix
+# branch feat/bonfire-builders (modules/features/server/rke2.nix).
 # All three have the same CPU (Xeon E5-2673 v4), so the default host-model CPU
 # live-migrates between any of them.
 #

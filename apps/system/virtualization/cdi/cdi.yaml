@@ -9,7 +9,7 @@ spec:
   config:
     featureGates:
       - HonorWaitForFirstConsumer
-    # Keep finished DataVolumes: Argo owns them (bonfire's disk), and a
+    # Keep finished DataVolumes: Argo owns them (VM disks), and a
     # garbage-collected one would look like drift to recreate.
     dataVolumeTTLSeconds: -1
     # An uploaded qcow2 lands in a temporary "scratch" PVC (the size of the

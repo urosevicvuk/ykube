@@ -1,7 +1,6 @@
 # CDI (Containerized Data Importer): fills VM disks. A DataVolume is a PVC
 # plus where its contents come from (an upload, a URL, a registry image, a
-# clone). KubeVirt's companion; bonfire's disk is a DataVolume filled by
-# `virtctl image-upload`.
+# clone). KubeVirt's companion.
 #
 # Same shape as kubevirt/: the release's operator bundle (CRDs, operator,
 # RBAC, the `cdi` namespace) as a remote resource, plus the CDI CR (cdi.yaml)
