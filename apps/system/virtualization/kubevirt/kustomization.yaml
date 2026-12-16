@@ -1,0 +1,43 @@
+# KubeVirt: virtual machines as Kubernetes workloads. A VirtualMachine runs
+# QEMU/KVM inside a `virt-launcher` pod, so it schedules, gets Services and
+# moves between nodes like any pod. First user: bonfire
+# (apps/system/platform/bonfire), the NixOS VM for Nix-native work.
+#
+# The operator bundle (CRDs, operator, RBAC, its own privileged `kubevirt`
+# namespace) is the release's kubectl-apply file, as a remote resource like
+# dragonfly-operator. The operator then deploys virt-api, virt-controller and
+# the virt-handler DaemonSet from the KubeVirt CR (kubevirt.yaml).
+#
+# Host requirements, already met by the firelinks (ynix): /dev/kvm, and
+# kvm_intel nested=1 so VMs can run their own VMs (bonfire's CI microVMs).
+# All three have the same CPU (Xeon E5-2673 v4), so the default host-model CPU
+# live-migrates between any of them.
+#
+# Tool: virtctl (nixpkgs `kubevirt`; ynix features/dev/kube.nix).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  # renovate: depName=kubevirt/kubevirt
+  - https://github.com/kubevirt/kubevirt/releases/download/v1.9.1/kubevirt-operator.yaml
+  - kubevirt.yaml
+
+# The KubeVirt CR and its CRD come from the same sync: skip the dry-run while
+# the CRD is absent (see rook-ceph/kustomization.yaml).
+patches:
+  - target:
+      group: kubevirt.io
+      kind: KubeVirt
+    patch: |
+      apiVersion: kubevirt.io/v1
+      kind: KubeVirt
+      metadata:
+        name: any
+        annotations:
+          argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true,Prune=false,Delete=false
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/part-of: system
+      app.kubernetes.io/managed-by: argocd

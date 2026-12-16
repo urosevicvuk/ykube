@@ -1,0 +1,20 @@
+# The CDI install itself (cluster-scoped). Like the KubeVirt CR, deleting it
+# uninstalls CDI: Argo never prunes or deletes it (kustomization.yaml).
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: CDI
+metadata:
+  name: cdi
+spec:
+  imagePullPolicy: IfNotPresent
+  config:
+    featureGates:
+      - HonorWaitForFirstConsumer
+    # Keep finished DataVolumes: Argo owns them (bonfire's disk), and a
+    # garbage-collected one would look like drift to recreate.
+    dataVolumeTTLSeconds: -1
+  infra:
+    nodeSelector:
+      kubernetes.io/os: linux
+  workload:
+    nodeSelector:
+      kubernetes.io/os: linux

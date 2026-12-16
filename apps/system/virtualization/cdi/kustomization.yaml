@@ -1,0 +1,33 @@
+# CDI (Containerized Data Importer): fills VM disks. A DataVolume is a PVC
+# plus where its contents come from (an upload, a URL, a registry image, a
+# clone). KubeVirt's companion; bonfire's disk is a DataVolume filled by
+# `virtctl image-upload`.
+#
+# Same shape as kubevirt/: the release's operator bundle (CRDs, operator,
+# RBAC, the `cdi` namespace) as a remote resource, plus the CDI CR (cdi.yaml)
+# that the operator deploys the rest from.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  # renovate: depName=kubevirt/containerized-data-importer
+  - https://github.com/kubevirt/containerized-data-importer/releases/download/v1.66.1/cdi-operator.yaml
+  - cdi.yaml
+
+patches:
+  - target:
+      group: cdi.kubevirt.io
+      kind: CDI
+    patch: |
+      apiVersion: cdi.kubevirt.io/v1beta1
+      kind: CDI
+      metadata:
+        name: any
+        annotations:
+          argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true,Prune=false,Delete=false
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/part-of: system
+      app.kubernetes.io/managed-by: argocd

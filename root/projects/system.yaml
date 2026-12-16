@@ -11,7 +11,7 @@ metadata:
 spec:
   description: >-
     Cluster plumbing + shared services. AppSet domains:
-    networking, security, storage, observability, ci-cd.
+    networking, security, storage, observability, platform, virtualization.
     Cluster-scoped resources allowed (most components ship CRDs).
   sourceRepos:
     - https://github.com/urosevicvuk/ykube
