@@ -1,0 +1,37 @@
+# The KubeVirt install itself. Deleting this CR uninstalls KubeVirt, so Argo
+# never prunes or deletes it (kustomization.yaml), and KubeVirt itself refuses
+# while any VM exists (uninstallStrategy).
+apiVersion: kubevirt.io/v1
+kind: KubeVirt
+metadata:
+  name: kubevirt
+  namespace: kubevirt
+spec:
+  certificateRotateStrategy: {}
+  customizeComponents: {}
+  imagePullPolicy: IfNotPresent
+  uninstallStrategy: BlockUninstallIfWorkloadsExist
+  # A KubeVirt upgrade replaces each VM's virt-launcher: move running VMs to
+  # the new version live instead of restarting them.
+  workloadUpdateStrategy:
+    workloadUpdateMethods: [LiveMigrate]
+  # ServiceMonitors for virt-handler/controller and per-VM metrics, picked up
+  # by kube-prometheus-stack (it selects ServiceMonitors in every namespace).
+  monitorNamespace: kube-prometheus-stack
+  monitorAccount: kube-prometheus-stack-prometheus
+  serviceMonitorNamespace: kubevirt
+  configuration:
+    developerConfiguration:
+      featureGates: []
+    imagePullPolicy: IfNotPresent
+    # Draining a node (kubectl drain, an RKE2 upgrade) live-migrates its VMs
+    # instead of shutting them down. Needs every VM disk on shared storage
+    # (ReadWriteMany, e.g. ceph-block in Block mode).
+    evictionStrategy: LiveMigrate
+    migrations:
+      # Throttle a VM's vCPUs if it dirties memory faster than the copy, so
+      # busy VMs (bonfire mid-build) still converge.
+      allowAutoConverge: true
+      parallelMigrationsPerCluster: 2
+      parallelOutboundMigrationsPerNode: 1
+      completionTimeoutPerGiB: 150

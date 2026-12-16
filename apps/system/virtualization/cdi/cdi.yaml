@@ -1,0 +1,24 @@
+# The CDI install itself (cluster-scoped). Like the KubeVirt CR, deleting it
+# uninstalls CDI: Argo never prunes or deletes it (kustomization.yaml).
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: CDI
+metadata:
+  name: cdi
+spec:
+  imagePullPolicy: IfNotPresent
+  config:
+    featureGates:
+      - HonorWaitForFirstConsumer
+    # Keep finished DataVolumes: Argo owns them (bonfire's disk), and a
+    # garbage-collected one would look like drift to recreate.
+    dataVolumeTTLSeconds: -1
+    # An uploaded qcow2 lands in a temporary "scratch" PVC (the size of the
+    # target disk) before qemu-img converts it to raw. Throwaway, so 2 copies
+    # instead of the default class's 3.
+    scratchSpaceStorageClass: ceph-block-2x
+  infra:
+    nodeSelector:
+      kubernetes.io/os: linux
+  workload:
+    nodeSelector:
+      kubernetes.io/os: linux

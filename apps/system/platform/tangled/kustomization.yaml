@@ -7,9 +7,9 @@
 #             gateway, because tangled.org and the atproto relays connect to
 #             it and its identity is did:web:knot.urosevicvuk.dev. Git over
 #             SSH on the tailnet only (service.yaml).
-#   spindle   the CI runner: not deployed yet. It ships only as a NixOS module
-#             (microVMs under KVM), so it waits for a NixOS VM under KubeVirt.
-#             Until then the knot works on its own; repos just have no CI.
+#   spindle   the CI runner. It ships only as a NixOS module (microVMs under
+#             KVM), so it runs on bonfire, the NixOS VM in
+#             apps/system/platform/bonfire, as spindle.urosevicvuk.dev.
 #   identity  your atproto account (DID). tangled.org itself, no appview here.
 #
 # After the first sync: register the knot at tangled.org/settings/knots (its
