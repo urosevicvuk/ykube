@@ -30,10 +30,29 @@ spec:
               policy: require
         memory:
           guest: 48Gi
+        # KubeVirt requests 0.1 CPU per vCPU by default (1.6 here): too little
+        # for builds when nodes are busy. Memory needs no request: KubeVirt
+        # derives it from guest memory plus QEMU's overhead. No limits, so a
+        # build can burst into idle cores.
+        resources:
+          requests:
+            cpu: "4"
         devices:
+          # Headless: no VGA/VNC device; the serial console stays.
+          autoattachGraphicsDevice: false
+          # One virtio queue per vCPU for the disk and the NIC, so 16 vCPUs
+          # don't all funnel I/O through one queue (parallel nix builds).
+          blockMultiQueue: true
+          networkInterfaceMultiqueue: true
           disks:
+            # The disk is a raw RBD block device (CDI converted the uploaded
+            # qcow2 to raw). On a block volume KubeVirt picks cache=none and
+            # io=native, and passes discard through: the guest's weekly
+            # fstrim hands space freed by nix GC back to Ceph.
             - name: root
               bootOrder: 1
+              # Its own QEMU I/O thread, off the vCPU and main loop threads.
+              dedicatedIOThread: true
               disk:
                 bus: virtio
           interfaces:
