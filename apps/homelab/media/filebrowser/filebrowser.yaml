@@ -1,0 +1,219 @@
+# FileBrowser Quantum: the way files get into the media library (upload,
+# move, rename, delete) from a browser. Login with authentik only, admins
+# only (blueprints.yaml `filebrowser`). The original filebrowser/filebrowser
+# is archived, hence Quantum.
+#
+# Writes as uid 1000, which Jellyfin and Navidrome read as. Bigger batches:
+# this is tailnet-only, so no Cloudflare upload cap; or copy straight onto the
+# volume with `kubectl cp` into this pod.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: filebrowser-config
+  namespace: media
+data:
+  # ${VAR} is expanded from the environment when the config loads.
+  config.yaml: |
+    http:
+      port: 8080
+      externalUrl: "https://files.urosevicvuk.dev"
+      trustProxyHeaders: true
+    server:
+      cacheDir: /home/filebrowser/data/tmp
+      sources:
+        - path: /media
+          name: library
+          config:
+            defaultEnabled: true
+            defaultPermissions:
+              view: true
+              download: true
+              modify: true
+              create: true
+    auth:
+      methods:
+        password:
+          enabled: false
+        oidc:
+          enabled: true
+          clientId: filebrowser
+          clientSecret: "${OIDC_CLIENT_SECRET}"
+          issuerUrl: "https://auth.urosevicvuk.dev/application/o/filebrowser/"
+          scopes: "openid email profile"
+          userIdentifier: preferred_username
+          groupsClaim: groups
+          adminGroup: ykube-admins
+          userGroups:
+            - ykube-admins
+---
+# The OIDC client secret, shared with authentik (kv/authentik/oidc).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: filebrowser-oidc
+  namespace: media
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: filebrowser-oidc
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: OIDC_CLIENT_SECRET
+      remoteRef:
+        key: authentik/oidc
+        property: filebrowser
+        conversionStrategy: Default
+        decodingStrategy: None
+        metadataPolicy: None
+        nullBytePolicy: Ignore
+---
+# Its own database (users, shares) and thumbnail cache. Rebuildable: the
+# files themselves live on the library.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: filebrowser-data
+  namespace: media
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ceph-block-2x
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: filebrowser
+  namespace: media
+spec:
+  type: ClusterIP
+  selector:
+    app: filebrowser
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: filebrowser
+  namespace: media
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # RWO volume; rolling would deadlock on volume attach
+  selector:
+    matchLabels:
+      app: filebrowser
+  template:
+    metadata:
+      labels:
+        app: filebrowser
+        app.kubernetes.io/name: filebrowser
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      initContainers:
+        # The library's top-level folders, owned by uid 1000 so every app
+        # agrees on them (library.yaml).
+        - name: library-layout
+          image: ghcr.io/gtsteffaniak/filebrowser:2.0.2-stable
+          command: ["mkdir", "-p", "/media/movies", "/media/shows", "/media/music"]
+          volumeMounts:
+            - name: library
+              mountPath: /media
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+      containers:
+        - name: filebrowser
+          image: ghcr.io/gtsteffaniak/filebrowser:2.0.2-stable
+          env:
+            - name: FILEBROWSER_CONFIG
+              value: /config/config.yaml
+          envFrom:
+            - secretRef:
+                name: filebrowser-oidc
+          ports:
+            - containerPort: 8080
+              name: http
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: data
+              mountPath: /home/filebrowser/data
+            - name: library
+              mountPath: /media
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            # Indexing and video thumbnails (ffmpeg) are the peak.
+            limits:
+              memory: 2Gi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 30
+            failureThreshold: 5
+      volumes:
+        - name: config
+          configMap:
+            name: filebrowser-config
+        - name: data
+          persistentVolumeClaim:
+            claimName: filebrowser-data
+        - name: library
+          persistentVolumeClaim:
+            claimName: media-library
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: filebrowser
+  namespace: media
+  annotations:
+    external-dns.kubernetes.io/cloudflare-proxied: "false"
+spec:
+  parentRefs:
+    - name: gateway-internal
+      namespace: envoy-gateway-system
+      group: gateway.networking.k8s.io
+      kind: Gateway
+  hostnames:
+    - files.urosevicvuk.dev
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: filebrowser
+          port: 8080
+          group: ""
+          kind: Service
+          weight: 1

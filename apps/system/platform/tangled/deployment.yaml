@@ -1,0 +1,98 @@
+# The knot (knot-server, Rust). Runs as uid 1000 like the upstream image.
+#
+# Image: `:2` is the knot v2 line. atcr.io needs auth to read tags, so it is
+# not pinned further here; Renovate can't see it either. To pin a digest:
+#   crane digest atcr.io/tangled.org/knot:2   (after `crane auth login atcr.io`)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: knot
+  namespace: tangled
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # RWO volume; rolling would deadlock on volume attach
+  selector:
+    matchLabels:
+      app: knot
+  template:
+    metadata:
+      labels:
+        app: knot
+        app.kubernetes.io/name: knot
+    # config.toml is read at start: after changing kv/tangled/knot, wait for
+    # the ExternalSecret to refresh, then `kubectl -n tangled rollout restart deploy/knot`.
+    spec:
+      imagePullSecrets:
+        - name: atcr-pull
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      initContainers:
+        # repo.scan_path and lfs.store_path must exist; the knot creates the
+        # host key and sealed-keys files itself, but not their directories.
+        - name: dirs
+          image: docker.io/library/busybox:1.37.0
+          command: ["mkdir", "-p", "/data/repos", "/data/lfs", "/data/secrets", "/data/ssh"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
+      containers:
+        - name: knot
+          image: atcr.io/tangled.org/knot:2
+          args: ["--config", "/etc/knot/config.toml"]
+          env:
+            - name: KNOT_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: knot-config
+                  key: KNOT_MASTER_KEY
+          ports:
+            - containerPort: 5555
+              name: http
+            - containerPort: 2222
+              name: ssh
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /etc/knot/config.toml
+              subPath: config.toml
+              readOnly: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            # git packing on push/clone is the peak.
+            limits:
+              memory: 2Gi
+          readinessProbe:
+            httpGet:
+              path: /xrpc/_health
+              port: 5555
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /xrpc/_health
+              port: 5555
+            periodSeconds: 30
+            failureThreshold: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: knot-data
+        - name: config
+          secret:
+            secretName: knot-config
+            items:
+              - key: config.toml
+                path: config.toml

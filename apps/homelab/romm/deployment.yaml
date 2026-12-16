@@ -1,0 +1,158 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: romm
+  namespace: romm
+spec:
+  type: ClusterIP
+  selector:
+    app: romm
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+# RomM: the full image (EmulatorJS bundled, embedded Valkey for its task
+# queue, so no Redis here). s6-overlay is PID 1 and drops to a non-root user
+# (uid/gid 1000) itself since 5.5.1.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: romm
+  namespace: romm
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # RWO volumes; rolling would deadlock on volume attach
+  selector:
+    matchLabels:
+      app: romm
+  template:
+    metadata:
+      labels:
+        app: romm
+        app.kubernetes.io/name: romm
+    spec:
+      # Service links would inject ROMM_PORT=tcp://... (from the `romm`
+      # Service), which RomM reads as its own listen port.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: romm
+          image: ghcr.io/rommapp/romm:5.5.2
+          env:
+            - name: TZ
+              value: Europe/Belgrade
+            - name: ROMM_BASE_URL
+              value: https://romm.urosevicvuk.dev
+            - name: ROMM_SESSION_SECURE_COOKIE
+              value: "true"
+            # Database: CNPG Postgres (romm-pg-app is the operator's secret).
+            - name: ROMM_DB_DRIVER
+              value: postgresql
+            - name: DB_HOST
+              value: romm-pg-rw
+            - name: DB_PORT
+              value: "5432"
+            - name: DB_NAME
+              value: romm
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: romm-pg-app
+                  key: username
+            - name: DB_PASSWD
+              valueFrom:
+                secretKeyRef:
+                  name: romm-pg-app
+                  key: password
+            # Login with authentik (blueprints.yaml, `romm`). The groups claim
+            # maps to RomM roles: ykube-admins administer, ykube-users play.
+            - name: OIDC_ENABLED
+              value: "true"
+            - name: OIDC_PROVIDER
+              value: authentik
+            - name: OIDC_CLIENT_ID
+              value: romm
+            - name: OIDC_REDIRECT_URI
+              value: https://romm.urosevicvuk.dev/api/oauth/openid
+            - name: OIDC_SERVER_APPLICATION_URL
+              value: https://auth.urosevicvuk.dev/application/o/romm
+            - name: OIDC_CLAIM_ROLES
+              value: groups
+            - name: OIDC_ROLE_ADMIN
+              value: ykube-admins
+            - name: OIDC_ROLE_VIEWER
+              value: ykube-users
+            # Keyless metadata providers. Keyed ones (IGDB, ScreenScraper, ...)
+            # come from the romm-metadata secret below.
+            - name: HASHEOUS_API_ENABLED
+              value: "true"
+            - name: PLAYMATCH_API_ENABLED
+              value: "true"
+            - name: LAUNCHBOX_API_ENABLED
+              value: "true"
+          envFrom:
+            - secretRef:
+                name: romm-secrets
+            - secretRef:
+                name: romm-metadata
+                optional: true
+          ports:
+            - containerPort: 8080
+              name: http
+          volumeMounts:
+            - name: library
+              mountPath: /romm/library
+            - name: assets
+              mountPath: /romm/assets
+            - name: resources
+              mountPath: /romm/resources
+            - name: config
+              mountPath: /romm/config
+            - name: redis-data
+              mountPath: /redis-data
+          resources:
+            requests:
+              cpu: 200m
+              memory: 1Gi
+            # Large scans with hashing are the peak (RomM's k8s notes).
+            limits:
+              memory: 4Gi
+          # The first start of a release runs database migrations, which can
+          # take many minutes on a big library: up to 15 min to come up.
+          startupProbe:
+            httpGet:
+              path: /api/heartbeat
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 90
+          readinessProbe:
+            httpGet:
+              path: /api/heartbeat
+              port: 8080
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/heartbeat
+              port: 8080
+            periodSeconds: 30
+            failureThreshold: 5
+      volumes:
+        - name: library
+          persistentVolumeClaim:
+            claimName: romm-library
+        - name: assets
+          persistentVolumeClaim:
+            claimName: romm-assets
+        - name: resources
+          persistentVolumeClaim:
+            claimName: romm-resources
+        - name: config
+          persistentVolumeClaim:
+            claimName: romm-config
+        # Valkey's queue of scheduled tasks; rebuilt on start.
+        - name: redis-data
+          emptyDir: {}

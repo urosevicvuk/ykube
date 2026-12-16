@@ -1,0 +1,33 @@
+# Tangled (tangled.org): a git forge on the AT Protocol, run next to Forgejo
+# to try it out. This app is the KNOT: the git server that holds the repos
+# (and their issues/PRs), shown through the public tangled.org web app.
+#
+# What lives where:
+#   knot      here. HTTP (XRPC, git smart HTTP, event stream) on the PUBLIC
+#             gateway, because tangled.org and the atproto relays connect to
+#             it and its identity is did:web:knot.urosevicvuk.dev. Git over
+#             SSH on the tailnet only (service.yaml).
+#   spindle   the CI runner: not deployed yet. It ships only as a NixOS module
+#             (microVMs under KVM), so it waits for a NixOS VM under KubeVirt.
+#             Until then the knot works on its own; repos just have no CI.
+#   identity  your atproto account (DID). tangled.org itself, no appview here.
+#
+# After the first sync: register the knot at tangled.org/settings/knots (its
+# "retry" button verifies it).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: tangled
+
+resources:
+  - namespace.yaml
+  - secrets.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - httproute.yaml
+
+labels:
+  - includeSelectors: false
+    pairs:
+      app.kubernetes.io/part-of: platform
+      app.kubernetes.io/managed-by: argocd

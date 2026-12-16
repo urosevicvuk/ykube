@@ -1,0 +1,60 @@
+# RomM's volumes, one per kind of data:
+#
+#   romm-library    the ROMs and BIOS files (library/roms/<platform>/...,
+#                   library/bios/<platform>/...). Bulk, re-obtainable: CephFS
+#                   on the erasure-coded media pool. Upload through RomM's UI
+#                   (over the tailnet, so no Cloudflare 100 MB cap). Grows
+#                   online: raise the number.
+#   romm-assets     saves, save states, screenshots users upload. The only
+#                   copy of anyone's progress: 3-copy tier.
+#   romm-resources  cover art and metadata fetched from IGDB & co.
+#                   Re-downloadable: 2-copy tier.
+#   romm-config     config.yml (platform bindings, exclusions).
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: romm-library
+  namespace: romm
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: ceph-filesystem-media
+  resources:
+    requests:
+      storage: 200Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: romm-assets
+  namespace: romm
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ceph-block
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: romm-resources
+  namespace: romm
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ceph-block-2x
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: romm-config
+  namespace: romm
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ceph-block
+  resources:
+    requests:
+      storage: 1Gi

@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: knot
+  namespace: tangled
+spec:
+  type: ClusterIP
+  selector:
+    app: knot
+  ports:
+    - name: http
+      port: 5555
+      targetPort: 5555
+---
+# Git over SSH, tailnet only: knot.<tailnet>.ts.net:22 -> the knot's built-in
+# SSH server on 2222 (it reads each user's keys from their PDS; no host sshd
+# involved). Same ProxyGroup as gateway-internal
+# (apps/system/networking/tailscale-operator).
+#
+# tangled.org shows clone URLs as git@knot.urosevicvuk.dev:<did>/<repo>, and
+# that name points at Cloudflare (HTTP only). Send SSH to the tailnet name:
+#   ~/.ssh/config
+#     Host knot.urosevicvuk.dev
+#       HostName knot.<tailnet>.ts.net
+#       User git
+apiVersion: v1
+kind: Service
+metadata:
+  name: knot-ssh
+  namespace: tangled
+  annotations:
+    tailscale.com/proxy-group: gateway-ingress
+    tailscale.com/hostname: knot
+    tailscale.com/tags: "tag:k8s-ingress"
+spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
+  selector:
+    app: knot
+  ports:
+    - name: ssh
+      port: 22
+      targetPort: 2222

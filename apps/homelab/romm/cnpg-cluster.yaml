@@ -1,0 +1,35 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: romm-pg
+  namespace: romm
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  # Primary + one streaming replica, required to sit on a different physical
+  # host. The operator promotes the replica if the primary's host dies.
+  instances: 2
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: topology.kubernetes.io/zone
+  imageCatalogRef:
+    apiGroup: postgresql.cnpg.io
+    kind: ClusterImageCatalog
+    name: postgresql-standard-trixie
+    major: 18
+  storage:
+    size: 5Gi
+    storageClass: ceph-block-ssd
+  bootstrap:
+    initdb:
+      database: romm
+      owner: romm
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+  monitoring:
+    enablePodMonitor: true

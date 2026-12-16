@@ -1,0 +1,16 @@
+# Everything the knot keeps: repos/ (git, plus the issues/PRs stored in it),
+# lfs/, secrets/sealed-keys and ssh/host_key. No database. The repos exist
+# only here (or also on Forgejo/GitHub if you push to both): 3-copy tier.
+# Back up with the knot's master key (kv/tangled/knot) — sealed-keys is
+# useless without it.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: knot-data
+  namespace: tangled
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ceph-block
+  resources:
+    requests:
+      storage: 20Gi

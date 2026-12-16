@@ -354,6 +354,104 @@ data:
         attrs:
           order: 1
 
+      # --- email scope with email_verified: true --------------------------------
+      # authentik 2025.10+ sends email_verified: false from the managed email
+      # mapping. Apps that refuse unverified emails (RomM: login "silently
+      # fails") use this one instead. Every address here was set by an admin.
+      - model: authentik_providers_oauth2.scopemapping
+        id: scope-email-verified
+        identifiers:
+          name: ykube email (verified)
+        attrs:
+          scope_name: email
+          description: Email address
+          expression: |
+            return {
+                "email": request.user.email,
+                "email_verified": True,
+            }
+
+      # --- RomM (shared; configured by env in apps/homelab/romm) --------------
+      - model: authentik_providers_oauth2.oauth2provider
+        id: provider-romm
+        identifiers:
+          name: romm
+        attrs:
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+          signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+          client_type: confidential
+          grant_types: [authorization_code, refresh_token]
+          client_id: romm
+          client_secret: !Env OIDC_SECRET_ROMM
+          redirect_uris:
+            - matching_mode: strict
+              url: https://romm.urosevicvuk.dev/api/oauth/openid
+          property_mappings:
+            - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+            - !KeyOf scope-email-verified
+            - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+      - model: authentik_core.application
+        id: app-romm
+        identifiers:
+          slug: romm
+        attrs:
+          name: RomM
+          group: Apps
+          provider: !KeyOf provider-romm
+          meta_launch_url: https://romm.urosevicvuk.dev
+          policy_engine_mode: any
+      - model: authentik_policies.policybinding
+        identifiers:
+          target: !KeyOf app-romm
+          group: !KeyOf group-admins
+        attrs:
+          order: 0
+      - model: authentik_policies.policybinding
+        identifiers:
+          target: !KeyOf app-romm
+          group: !KeyOf group-users
+        attrs:
+          order: 1
+
+      # --- File browser for the media library (apps/homelab/media) ------------
+      # Admins only: it writes into the library Jellyfin and Navidrome serve.
+      - model: authentik_providers_oauth2.oauth2provider
+        id: provider-filebrowser
+        identifiers:
+          name: filebrowser
+        attrs:
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+          signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+          client_type: confidential
+          grant_types: [authorization_code, refresh_token]
+          client_id: filebrowser
+          client_secret: !Env OIDC_SECRET_FILEBROWSER
+          redirect_uris:
+            - matching_mode: strict
+              url: https://files.urosevicvuk.dev/api/auth/oidc/callback
+          property_mappings:
+            - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+            - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
+            - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+      - model: authentik_core.application
+        id: app-filebrowser
+        identifiers:
+          slug: filebrowser
+        attrs:
+          name: Media files
+          group: Admin
+          provider: !KeyOf provider-filebrowser
+          meta_launch_url: https://files.urosevicvuk.dev
+          policy_engine_mode: any
+      - model: authentik_policies.policybinding
+        identifiers:
+          target: !KeyOf app-filebrowser
+          group: !KeyOf group-admins
+        attrs:
+          order: 0
+
   # Passwordless passkey (WebAuthn) login on the default authentication flow.
   # Forces discoverable resident keys on WebAuthn enrollment so password
   # managers like Vaultwarden store them as true passkeys, and wires both:
