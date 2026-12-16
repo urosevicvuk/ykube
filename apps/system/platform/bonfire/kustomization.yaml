@@ -1,29 +1,37 @@
-# bonfire: a NixOS VM running in the cluster under KubeVirt
-# (apps/system/virtualization). The home for Nix-native work that needs a
-# real NixOS machine rather than a container: first the Tangled spindle (CI
-# runner for the knot in apps/system/platform/tangled), which runs every job
-# in its own NixOS microVM.
+# bonfire1/2/3: NixOS VMs running in the cluster under KubeVirt
+# (apps/system/virtualization), one per firelink. The home for Nix-native
+# work that needs a real NixOS machine rather than a container: the Tangled
+# spindle (CI runner for the knot in apps/system/platform/tangled) on
+# bonfire1, and Nix builds on all three.
 #
-# Its OS config is ynix's `bonfire` host (modules/hosts/bonfire); this app is
-# only the machine: disk, CPU/RAM, network. Being a pod, it isn't tied to a
-# firelink: a node drain live-migrates it (disk on shared Ceph storage).
+# Their OS configs are ynix's bonfire1/2/3 hosts (modules/hosts/bonfire);
+# this app is only the machines: disks, CPU/RAM, network. Being pods, they
+# aren't tied to a firelink: a node drain live-migrates its bonfire to
+# another host (disks on shared Ceph storage).
+#
+# Sizing: 32 vCPU / 64 GiB each. CPU is overcommitted (8 requested each,
+# bursting into idle cores); memory is real. During a drain one host carries
+# two (128 GiB) next to its usual ~35 GiB, out of ~220 GiB.
 #
 # What lives where:
-#   disk.yaml       the root disk, seeded once from ynix's image
-#   vm.yaml         the VirtualMachine (16 vCPU / 48 GiB, nested KVM)
-#   service.yaml    SSH on the tailnet (deploys), the spindle in-cluster
-#   httproute.yaml  spindle.urosevicvuk.dev on the public gateway
+#   seed.yaml          the seed disk: ynix's image, uploaded once
+#   bonfireN.yaml      a VM: its disk (a clone of the seed), the VM, its SSH
+#                      on the tailnet (bonfireN.<tailnet>.ts.net)
+#   service.yaml       the spindle, in-cluster (bonfire1)
+#   httproute.yaml     spindle.urosevicvuk.dev on the public gateway
 #
-# First boot: disk.yaml has the upload command; ynix hosts/bonfire has the
-# rest (sops key, first deploy).
+# First boot: seed.yaml has the upload command; ynix hosts/bonfire has the
+# rest (sops keys, first deploy).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: bonfire
 
 resources:
   - namespace.yaml
-  - disk.yaml
-  - vm.yaml
+  - seed.yaml
+  - bonfire1.yaml
+  - bonfire2.yaml
+  - bonfire3.yaml
   - service.yaml
   - httproute.yaml
 
