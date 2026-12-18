@@ -131,7 +131,7 @@ spec:
         # The library's top-level folders, owned by uid 1000 so every app
         # agrees on them (library.yaml).
         - name: library-layout
-          image: ghcr.io/gtsteffaniak/filebrowser:2.0.2-stable
+          image: ghcr.io/gtsteffaniak/filebrowser:2.1.0-stable
           command: ["mkdir", "-p", "/media/movies", "/media/shows", "/media/music"]
           volumeMounts:
             - name: library
@@ -144,7 +144,7 @@ spec:
               memory: 64Mi
       containers:
         - name: filebrowser
-          image: ghcr.io/gtsteffaniak/filebrowser:2.0.2-stable
+          image: ghcr.io/gtsteffaniak/filebrowser:2.1.0-stable
           env:
             - name: FILEBROWSER_CONFIG
               value: /config/config.yaml
