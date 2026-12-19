@@ -39,7 +39,7 @@ helmCharts:
   # The CephCluster, its pools, the object store and the StorageClasses.
   - name: rook-ceph-cluster
     repo: https://charts.rook.io/release
-    version: v1.21.3  # renovate: depName=rook/rook
+    version: 1.21.4  # renovate: depName=rook/rook
     releaseName: rook-ceph-cluster
     namespace: rook-ceph
     valuesFile: cluster-values.yaml
