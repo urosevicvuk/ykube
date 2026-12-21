@@ -277,6 +277,11 @@ nodeExporter:
 
 kube-state-metrics:
   enabled: true
+  # KubeVirt's KubeVirtNoAvailableNodesToRunVMs rule counts nodes through
+  # kube_node_labels{label_kubevirt_io_schedulable="true"}; without this
+  # allowlist KSM exports no node labels and the alert fires forever.
+  metricLabelsAllowlist:
+    - nodes=[kubevirt.io/schedulable]
 
 # Control-plane scrapes, RKE2 edition. ynix (modules/features/kiln/rke2.nix)
 # binds controller-manager and scheduler to 0.0.0.0 and sets
