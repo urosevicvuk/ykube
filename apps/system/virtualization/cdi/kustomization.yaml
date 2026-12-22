@@ -10,7 +10,7 @@ kind: Kustomization
 
 resources:
   # renovate: depName=kubevirt/containerized-data-importer
-  - https://github.com/kubevirt/containerized-data-importer/releases/download/v1.66.1/cdi-operator.yaml
+  - https://github.com/kubevirt/containerized-data-importer/releases/download/v1.67.0/cdi-operator.yaml
   - cdi.yaml
 
 patches:
