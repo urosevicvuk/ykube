@@ -23,7 +23,7 @@ kind: Kustomization
 
 resources:
   # renovate: depName=kubevirt/kubevirt
-  - https://github.com/kubevirt/kubevirt/releases/download/v1.9.1/kubevirt-operator.yaml
+  - https://github.com/kubevirt/kubevirt/releases/download/v1.10.0/kubevirt-operator.yaml
   - kubevirt.yaml
 
 # The KubeVirt CR and its CRD come from the same sync: skip the dry-run while
