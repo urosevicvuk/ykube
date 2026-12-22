@@ -382,5 +382,18 @@ cephObjectStores:
         region: us-east-1
     ingress:
       enabled: false
+    # S3 API on the tailnet as s3.urosevicvuk.dev. Attic answers small
+    # (single-chunk) NAR downloads with a 307 to a presigned URL built from its
+    # storage endpoint, so that endpoint must resolve for every Nix client,
+    # not only inside the cluster (apps/system/platform/attic/configmap.yaml).
     route:
-      enabled: false
+      enabled: true
+      annotations:
+        external-dns.kubernetes.io/cloudflare-proxied: "false"
+      host:
+        name: s3.urosevicvuk.dev
+      parentRefs:
+        - name: gateway-internal
+          namespace: envoy-gateway-system
+          group: gateway.networking.k8s.io
+          kind: Gateway

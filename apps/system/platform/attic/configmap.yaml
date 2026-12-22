@@ -20,7 +20,10 @@ data:
     type = "s3"
     region = "us-east-1"
     bucket = "attic-nix-cache"
-    endpoint = "http://rook-ceph-rgw-ceph-objectstore.rook-ceph.svc:80"
+    # Tailnet RGW route, not the in-cluster Service: Attic redirects clients to
+    # presigned URLs on this host for single-chunk NARs, so laptops must be
+    # able to resolve it. Pods reach it through the same Tailscale gateway.
+    endpoint = "https://s3.urosevicvuk.dev"
     # Credentials populated from AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY
     # (Rook ObjectBucketClaim secret `attic-bucket`).
 
