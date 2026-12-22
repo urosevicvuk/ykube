@@ -50,7 +50,7 @@ helmCharts:
   # version on the ceph-csi-operator the rook-ceph chart bundles.
   - name: ceph-csi-drivers
     repo: https://ceph.github.io/ceph-csi-operator
-    version: 1.1.0
+    version: 1.1.2
     releaseName: ceph-csi-drivers
     namespace: rook-ceph
     valuesFile: csi-drivers-values.yaml
