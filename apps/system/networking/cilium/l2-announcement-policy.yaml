@@ -14,11 +14,10 @@ spec:
   # that node goes down. Every node is control plane + worker and cabled to
   # the switch, so any of the three may announce.
   #
-  # The LAN uplink only (`bond0`, with `eno1` kept during LACP cutover). Never
-  # the mesh (`mesh0`): LAN clients can't reach it, so an IP announced there
-  # would be a black hole. Also never tailscale0, cilium_host or the lxc* veths.
+  # The 2x1G LACP LAN uplink only (`bond0`). Never the mesh (`mesh0`): LAN
+  # clients can't reach it, so an IP announced there would be a black hole.
+  # Also never tailscale0, cilium_host or the lxc* veths.
   interfaces:
-    - ^eno1$
     - ^bond0$
   externalIPs: true
   loadBalancerIPs: true

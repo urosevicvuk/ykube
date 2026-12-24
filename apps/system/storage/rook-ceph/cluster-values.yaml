@@ -128,7 +128,6 @@ cephClusterSpec:
         devices:
           - name: /dev/disk/by-id/wwn-0x5000c50059c41727 # HDD
           - name: /dev/disk/by-id/wwn-0x5000c50059c3e2f3 # HDD
-          - name: /dev/disk/by-id/wwn-0x5000c50059c45cbf # HDD
           - name: /dev/disk/by-id/ata-SQF-S25V1-128GDDBZ_AO2250711166001272 # SSD
 
 # Block tiers. Every pool puts each copy on a different host

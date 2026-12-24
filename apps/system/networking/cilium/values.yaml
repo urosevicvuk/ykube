@@ -59,10 +59,9 @@ autoDirectNodeRoutes: true
 # Attach the datapath to the LAN uplink and the mesh only. Auto-detection
 # would also pick up tailscale0 (it has a global address and routes) and put
 # BPF programs on the host's own tailnet interface. Names are stable: `bond0`
-# is the LACP uplink (with `eno1` kept during cutover) and `mesh0` is ynix's
-# 25G bridge.
+# is the 2x1G LACP uplink (ynix modules/features/server/uplink-bond.nix) and
+# `mesh0` is ynix's 25G bridge.
 devices:
-  - eno1
   - bond0
   - mesh0
 
