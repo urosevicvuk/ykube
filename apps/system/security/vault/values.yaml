@@ -17,7 +17,7 @@ injector:
 server:
   image:
     repository: hashicorp/vault
-    tag: "2.2.2"
+    tag: "2.2.3"
 
   dataStorage:
     enabled: true
