@@ -15,7 +15,7 @@ components:
 helmCharts:
   - name: vaultwarden
     repo: https://guerzon.github.io/vaultwarden
-    version: 0.46.4  # renovate: depName=vaultwarden registryUrl=https://guerzon.github.io/vaultwarden
+    version: 0.46.5  # renovate: depName=vaultwarden registryUrl=https://guerzon.github.io/vaultwarden
     releaseName: vaultwarden
     namespace: vaultwarden
     valuesFile: values.yaml
