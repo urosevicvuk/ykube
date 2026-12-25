@@ -35,7 +35,7 @@ spec:
         # repo.scan_path and lfs.store_path must exist; the knot creates the
         # host key and sealed-keys files itself, but not their directories.
         - name: dirs
-          image: docker.io/library/busybox:1.37.0
+          image: docker.io/library/busybox:1.38.0
           command: ["mkdir", "-p", "/data/repos", "/data/lfs", "/data/secrets", "/data/ssh"]
           volumeMounts:
             - name: data

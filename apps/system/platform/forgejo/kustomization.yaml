@@ -15,7 +15,7 @@ components:
 helmCharts:
   - name: forgejo
     repo: oci://code.forgejo.org/forgejo-helm
-    version: 17.3.4  # renovate: depName=forgejo/forgejo
+    version: 17.3.5  # renovate: depName=forgejo/forgejo
     releaseName: forgejo
     namespace: forgejo
     valuesFile: values.yaml
