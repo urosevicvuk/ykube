@@ -154,6 +154,12 @@ configs:
       managedFieldsManagers:
         - cilium-operator
         - external-secrets
+
+    # CDI operator strips deprecated v1alpha1 from cdis.cdi.kubevirt.io on
+    # reconcile; ignore its owned fields so Argo stops fighting it in a loop.
+    resource.customizations.ignoreDifferences.apiextensions.k8s.io_CustomResourceDefinition: |
+      managedFieldsManagers:
+        - cdi-operator
   # authentik group -> Argo CD role. Anyone else who logs in gets no access.
   rbac:
     policy.default: ""

@@ -20,6 +20,10 @@ pyroscope:
   # Don't push self-profiles to ourselves — adds noise + circular dep.
   disableSelfProfile: true
 
+  extraArgs:
+    # Match Loki and Tempo's 7d hot retention (Pyroscope v2 default is 31d).
+    retention-period: 168h
+
   service:
     type: ClusterIP
     port: 4040
@@ -28,7 +32,7 @@ pyroscope:
     enabled: true
     storageClassName: ceph-block-2x
     accessModes: [ReadWriteOnce]
-    size: 5Gi
+    size: 10Gi
 
   resources:
     requests:

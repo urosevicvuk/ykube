@@ -2,6 +2,13 @@
 # so the first month of compliance violations surface in PolicyReports without
 # blocking workloads. Flip to Enforce after the audit is clean.
 
+# Disable the Helm post-upgrade CRD migration hook: ArgoCD deletes the hook's
+# ServiceAccount/CRB (weight 100, hook-succeeded) before the Job (weight 200)
+# runs, leaving the Job stuck in Unauthorized/FailedCreate.
+crds:
+  migration:
+    enabled: false
+
 # HA per Kyverno's docs: 3 admission replicas (it's in the request path of
 # every API write it has webhooks on), 2 of each background controller.
 admissionController:
